@@ -2342,6 +2342,26 @@ ol.footnotes li {
   vertical-align: super;
 }
 
+/* `[[` autocomplete (#219): the card list under the caret. */
+.wikilink-menu {
+  max-width: 280px;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.wikilink-menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.wikilink-menu button.active {
+  background: var(--panel);
+}
+.wikilink-menu-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── Assets (Issue #61) ──────────────────────────────────────────────────── */
 
 .markdown img {

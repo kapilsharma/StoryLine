@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { MarkdownPreview } from './MarkdownPreview'
 import { useAssetInsert } from './useAssetInsert'
+import { useWikiLinkComplete } from './useWikiLinkComplete'
 import {
   splitBlocks,
   sourceOffsetForVisible,
@@ -26,6 +27,8 @@ interface Props {
   readOnly?: boolean
   /** Where a `[[wiki-link]]` should navigate to. */
   onOpenNote?: (noteId: string) => void
+  /** The note being edited, if it is one — kept out of the `[[` card list. */
+  noteId?: string
   /** Shown in place of the text when the note is empty. */
   placeholder?: string
 }
@@ -71,6 +74,7 @@ export function LiveMarkdownEditor({
   onChange,
   readOnly = false,
   onOpenNote,
+  noteId,
   placeholder = 'Click here to start writing…'
 }: Props): JSX.Element {
   const [region, setRegion] = useState<EditRegion | null>(null)
@@ -164,6 +168,8 @@ export function LiveMarkdownEditor({
     })
   }
 
+  const links = useWikiLinkComplete({ selfId: noteId, apply: (next) => applyFormat(() => next) })
+
   /** Move to the block above or below, so the panel behaves like one editor. */
   const step = (direction: -1 | 1): void => {
     if (direction < 0) {
@@ -176,6 +182,7 @@ export function LiveMarkdownEditor({
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (links.onKeyDown(e)) return
     const el = e.currentTarget
     const atStart = el.selectionStart === 0 && el.selectionEnd === 0
     const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
@@ -308,8 +315,14 @@ export function LiveMarkdownEditor({
             onChange={(e) => {
               write(e.target.value)
               setCaret(e.target.selectionStart)
+              links.track(e.target)
             }}
-            onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart)}
+            onSelect={(e) => {
+              const el = e.target as HTMLTextAreaElement
+              setCaret(el.selectionStart)
+              links.track(el)
+            }}
+            onBlur={links.close}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files)
@@ -327,6 +340,7 @@ export function LiveMarkdownEditor({
             }}
           />
         )}
+        {editing && links.menu}
 
         {after.map(renderBlock)}
 
