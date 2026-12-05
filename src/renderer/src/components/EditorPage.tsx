@@ -6,6 +6,7 @@ import { BlockPreview } from './BlockPreview'
 import { WordCount } from './WordCount'
 import { useAssetInsert } from './useAssetInsert'
 import { CardImageField } from './CardImageField'
+import { useWikiLinkComplete } from './useWikiLinkComplete'
 import {
   HEADING_LEVELS,
   INLINE_TOOLS,
@@ -28,6 +29,8 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
   const { kind, id } = target
   const {
     closeEditor,
+    followEditorLink,
+    editorBack,
     activeBoard,
     config,
     getNote,
@@ -87,24 +90,37 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
   // Debounced auto-save. Skipped entirely when read-only: you can still type and
   // watch the preview, but firing a doomed save every second would just spam the
   // error toast.
+  const save = async (): Promise<void> => {
+    if (readOnly || !dirty.current || !loaded) return
+    dirty.current = false
+    if (kind === 'note' && noteRef.current) {
+      await saveNote({
+        ...noteRef.current,
+        title: title.trim() || noteRef.current.title,
+        tags: parseTags(tags),
+        hover: hover.trim() || undefined,
+        body
+      })
+    } else if (kind !== 'note') {
+      await saveEntityBody(kind as EntityBodyKind, id, body)
+    }
+  }
+
   useEffect(() => {
     if (readOnly || !dirty.current || !loaded) return
-    const timer = setTimeout(() => {
-      if (kind === 'note' && noteRef.current) {
-        saveNote({
-          ...noteRef.current,
-          title: title.trim() || noteRef.current.title,
-          tags: parseTags(tags),
-          hover: hover.trim() || undefined,
-          body
-        })
-      } else if (kind !== 'note') {
-        saveEntityBody(kind as EntityBodyKind, id, body)
-      }
-    }, 900)
+    const timer = setTimeout(() => void save(), 900)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, tags, hover, body])
+
+  /**
+   * Leave this note — closing, going Back, or following a wiki-link (#219).
+   * Saves first rather than leaving it to the debounce: the timer dies with the
+   * page, and the next note may read this one back from disk (Back).
+   */
+  const leave = (go: () => void): void => {
+    void save().finally(go)
+  }
 
 
   // An image card's picture (#218) is a pick, not typing: saved at once, and put
@@ -167,6 +183,11 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
     setHead(el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd)
   }
 
+  const links = useWikiLinkComplete({
+    selfId: kind === 'note' ? id : undefined,
+    apply: (next) => applyEdit(() => next)
+  })
+
   /** Put markdown for an imported asset into the text at the caret (Issue #61). */
   const insertMarkdown = (markdown: string): void => applyEdit((sel) => insertAt(sel, markdown))
 
@@ -225,8 +246,14 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
           dirty.current = true
           setBody(e.target.value)
           trackCaret(e.target)
+          links.track(e.target)
         }}
-        onSelect={(e) => trackCaret(e.target as HTMLTextAreaElement)}
+        onSelect={(e) => {
+          trackCaret(e.target as HTMLTextAreaElement)
+          links.track(e.target as HTMLTextAreaElement)
+        }}
+        onKeyDown={links.onKeyDown}
+        onBlur={links.close}
         onPaste={(e) => {
           const files = Array.from(e.clipboardData.files)
           if (files.length === 0 || readOnly) return
@@ -244,20 +271,35 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
         placeholder={loaded ? 'Write in Markdown…' : 'Loading…'}
         autoFocus
       />
+      {links.menu}
     </div>
   )
   const previewPane = (
     <div className="editor-pane">
-      <BlockPreview markdown={body} caret={head} className="editor-preview" />
+      <BlockPreview
+        markdown={body}
+        caret={head}
+        className="editor-preview"
+        onOpenNote={(noteId) => leave(() => followEditorLink(noteId))}
+      />
     </div>
   )
 
   return (
     <div className="editor-page">
       <header className="editor-page-head">
-        <button className="btn" onClick={closeEditor}>
+        <button className="btn" onClick={() => leave(closeEditor)}>
           ‹ Close
         </button>
+        {target.prev && (
+          <button
+            className="btn"
+            onClick={() => leave(editorBack)}
+            title="Back to the card you followed the link from"
+          >
+            ← Back
+          </button>
+        )}
         {kind === 'note' ? (
           <input
             className="editor-title-input"

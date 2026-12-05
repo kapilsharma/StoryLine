@@ -46,6 +46,8 @@ export interface EditorTarget {
   kind: EditorKind
   boardId: string
   id: string
+  /** What a followed wiki-link left (#219) — where Back returns to. */
+  prev?: EditorTarget
 }
 
 /**
@@ -176,6 +178,10 @@ interface StoreValue {
   editorTarget: EditorTarget | null
   openEditor: (kind: EditorKind, id: string) => void
   closeEditor: () => void
+  /** Open a linked note in the editor, remembering the current one for Back (#219). */
+  followEditorLink: (noteId: string) => void
+  /** Return to what the editor showed before the last followed link. */
+  editorBack: () => void
 
   // Cross-tab navigation
   revealTarget: RevealTarget | null
@@ -450,6 +456,10 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
     if (boardId) setEditorTarget({ kind, boardId, id })
   }, [])
   const closeEditor = useCallback(() => setEditorTarget(null), [])
+  const followEditorLink = useCallback((noteId: string) => {
+    setEditorTarget((cur) => (cur ? { kind: 'note', boardId: cur.boardId, id: noteId, prev: cur } : cur))
+  }, [])
+  const editorBack = useCallback(() => setEditorTarget((cur) => cur?.prev ?? null), [])
 
   const [revealTarget, setRevealTarget] = useState<RevealTarget | null>(null)
   const revealCharacter = useCallback((id: string) => {
@@ -596,10 +606,12 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
       editorTarget,
       openEditor,
       closeEditor,
+      followEditorLink,
+      editorBack,
       revealTarget,
       revealCharacter
     }),
-    [config, snapshot, loading, error, clearError, readOnly, boards, activeBoardId, activeBoard, graph, views, activeViewId, activeView, newProject, openPicker, openByPath, removeRecent, closeProject, updateSettings, toggleWordCount, mutate, mutateBoard, getNote, searchNotes, importAsset, pickAsset, listImageAssets, exportStaticSite, exportDocument, getEntityBody, editorTarget, openEditor, closeEditor, revealTarget, revealCharacter]
+    [config, snapshot, loading, error, clearError, readOnly, boards, activeBoardId, activeBoard, graph, views, activeViewId, activeView, newProject, openPicker, openByPath, removeRecent, closeProject, updateSettings, toggleWordCount, mutate, mutateBoard, getNote, searchNotes, importAsset, pickAsset, listImageAssets, exportStaticSite, exportDocument, getEntityBody, editorTarget, openEditor, closeEditor, followEditorLink, editorBack, revealTarget, revealCharacter]
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

@@ -328,6 +328,7 @@ export function NoteSidePanel({ target, onClose, onOpenNote, style }: Props): JS
             value={body}
             readOnly={readOnly}
             onOpenNote={onOpenNote}
+            noteId={target.kind === 'note' ? target.id : undefined}
             onChange={(next) => {
               dirty.current = true
               setBody(next)
