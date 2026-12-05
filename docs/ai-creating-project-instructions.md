@@ -233,7 +233,8 @@ The beat in detail: what happens, why it matters, what changes.
   `image` (`assets/<file>` — makes it an image card showing that picture from the
   board's `assets/` folder; only use it when you have actually put the file there).
 - Body — the detail. `[[other-note-id]]` links to another note on the same board.
-- **Only use the keys above** — the app drops unknown note keys when it saves.
+- **Use the keys above** for anything the app should show. Other keys are kept
+  when the app saves the note, but it does nothing with them.
 
 ### Card — entry in `board.json` → `cards`
 
