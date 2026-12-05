@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.24.0](https://github.com/kapilsharma/StoryLine/compare/2.23.0...2.24.0) (2026-12-05)
+
+
+### Features
+
+* **#227:** Frontmatter ([ab5f0be](https://github.com/kapilsharma/StoryLine/commit/ab5f0bebb9977d0a69ba972afb1d29e2c507c30d))
+* **#228:** Dont read tags ([5efa6d5](https://github.com/kapilsharma/StoryLine/commit/5efa6d544a812c6ebe3a643b7e0c3f2f8cc3c269))
+
+
+### Bug Fixes
+
+* **#229:** Link fix for Zyx Plot ([5f58e33](https://github.com/kapilsharma/StoryLine/commit/5f58e330c32028786733a52a11e39eb41690b20b))
+
 ## [2.23.0](https://github.com/kapilsharma/StoryLine/compare/2.22.1...2.23.0) (2026-12-05)
 
 
