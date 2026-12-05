@@ -74,7 +74,13 @@ function asString(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v : fallback
 }
 
+/**
+ * A list of strings. A bare string is a one-item list (Issue #228): Obsidian
+ * accepts `tags: draft`, and a hand-typed tag often looks like that. It is
+ * written back as a list.
+ */
 function asStringArray(v: unknown): string[] | undefined {
+  if (typeof v === 'string') return v.trim() ? [v.trim()] : undefined
   if (!Array.isArray(v)) return undefined
   const out = v.filter((x): x is string => typeof x === 'string')
   return out.length ? out : undefined
