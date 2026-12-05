@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.23.0](https://github.com/kapilsharma/StoryLine/compare/2.22.1...2.23.0) (2026-12-05)
+
+
+### Features
+
+* **#219:** link cards ([2d31df0](https://github.com/kapilsharma/StoryLine/commit/2d31df002ac70fd2c618de3d6f418945cade9c56))
+* **#219:** link cards ([7d149be](https://github.com/kapilsharma/StoryLine/commit/7d149bebd9c7bf5e1fc88ba82b72cca3a690907b))
+
 ## [2.22.1](https://github.com/kapilsharma/StoryLine/compare/2.22.0...2.22.1) (2026-11-03)
 
 
