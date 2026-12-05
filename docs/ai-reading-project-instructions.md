@@ -189,7 +189,8 @@ Optional note about this part.
 ```
 
 Same `parent` / `order` rules. Groups can nest to any depth. A group never holds
-cards — it holds children and a note.
+cards — it holds children and a note. Any other frontmatter key is the author's
+own (for example `aliases` added in Obsidian) — keep it.
 
 ### Reconstructing the column sequence
 
@@ -268,6 +269,10 @@ takes the same route in the opposite direction.
 | `related` | Links to other notes **by filename** (`x.md`), with an optional comment. |
 | `created` | ISO date. |
 | Body | The scene in detail: beats, intent, dialogue sketches, research. |
+
+Any other frontmatter key (`aliases`, `cssclasses`, a property added in
+Obsidian) is the author's own. The app doesn't use it but keeps it when it saves
+the note, so keep it too.
 
 A note with **no card pointing at it** is a loose note on that board — research
 or a cut scene. Read it, but don't place it in the timeline.
@@ -392,7 +397,7 @@ to **not edit the same card in the app at the same time** — or close the app.
 - **Quote** YAML strings that start with `#` (colours — otherwise YAML reads
   them as a comment), that look like dates or numbers (`'2026-08-16'`,
   `'1870'`), or that contain `: ` (`'Part One: Castle'`).
-- Leave unknown frontmatter keys on characters and timeline units in place.
+- Leave unknown frontmatter keys in place, on every kind of file.
 - Keep ids, filenames and `uid`s as they are. Ids are what everything points at.
 - Re-read a file right before you change it; change only what you were asked to.
 
@@ -403,8 +408,6 @@ to **not edit the same card in the app at the same time** — or close the app.
 - Rename a file. Cards are safe (they use `uid`), but `[[wiki-links]]`,
   `related:`, `rowId`, `parent`, `father`/`mother`/`spouse`, `members`,
   `rowOrder`, and presets all use ids or filenames and will break.
-- Add custom frontmatter keys to **notes** or **column groups**: the app drops
-  them the next time it saves that file. (Put extra info in the body instead.)
 - Touch `.zn-story-line-backup-*` folders, or change `schemaVersion`.
 - Put a card on a column group id — only timeline unit ids are valid columns.
 
