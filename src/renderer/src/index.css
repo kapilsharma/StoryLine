@@ -9,6 +9,7 @@
   --muted: #8a8a8e;
   --accent: #4a90d9;
   --danger: #e24b4a;
+  --ok: #2e9d4f;
   --card-bg: #ffffff;
   --card-bg-expanded: #e7ecf2;
   /* Card hover text (issue #111): dark on a light board, light on a dark one,
@@ -36,6 +37,7 @@
   --muted: #8e8e93;
   --accent: #5a9be0;
   --danger: #f06462;
+  --ok: #4cc26e;
   --card-bg: #2c2d31;
   --card-bg-expanded: #3b3d44;
   --tip-bg: #f2f2f4;
@@ -1502,6 +1504,54 @@ textarea {
   height: 1px;
   margin: 0.2rem 0.3rem;
   background: var(--border);
+}
+/* A card menu item with a list beside it (#234): Status, Complete. The list
+   opens on hover, to the right and down, or left and up near the window's edges. */
+.context-submenu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.context-submenu > .context-menu {
+  display: none;
+  position: absolute;
+  top: -0.25rem;
+  left: 100%;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.context-submenu.flip > .context-menu {
+  left: auto;
+  right: 100%;
+}
+.context-submenu.up > .context-menu {
+  top: auto;
+  bottom: -0.25rem;
+}
+.context-submenu:hover > .context-menu,
+.context-submenu:focus-within > .context-menu {
+  display: flex;
+}
+.context-submenu:hover > .context-submenu-item {
+  background: var(--panel);
+}
+.context-menu button.context-submenu-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.context-submenu-arrow {
+  margin-left: auto;
+  color: var(--muted);
+}
+.context-menu-check {
+  display: inline-block;
+  width: 1.1em;
+  color: var(--ok);
+  font-weight: 600;
+}
+.context-menu-icon {
+  margin-right: 0.35em;
 }
 .toolbar-menu {
   position: relative;

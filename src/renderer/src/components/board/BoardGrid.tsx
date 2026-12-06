@@ -7,6 +7,7 @@ import {
 } from '@shared/types'
 import type { BoardData } from '@shared/ipc'
 import { cardStatuses, findCardStatus } from '@shared/cardStatus'
+import { cardMenuGroups, type CardMenuPatch } from '@shared/cardMenu'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import type { CardImageTitle } from '@shared/config'
 import { desktopAssetResolver, staticAssetResolver } from '@shared/assets'
@@ -400,7 +401,18 @@ const BoardCard = memo(function BoardCard({
 })
 
 export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
-  const { snapshot, config, createCard, updateCard, deleteCard, saveBoard, openEditor, readOnly } = useStore()
+  const {
+    snapshot,
+    config,
+    createCard,
+    updateCard,
+    deleteCard,
+    saveBoard,
+    openEditor,
+    getNote,
+    saveNote,
+    readOnly
+  } = useStore()
   const statuses = snapshot ? cardStatuses(snapshot.project) : []
   const ask = usePrompt()
   const board = data.board
@@ -849,6 +861,16 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     hideCardHoverTip()
     setMenu({ cardId, x: e.clientX, y: e.clientY })
   }, [])
+  // The note of the card whose menu is open.
+  const menuCard = menu ? board.cards.find((c) => c.id === menu.cardId) : undefined
+  const menuNote = menuCard && noteForCard(notes, menuCard.noteUid)
+  // Status and % complete from the card menu (#234): one pick, saved at once, as
+  // in the popup. The board's notes have no body, so the save starts from the
+  // full note or it would empty the body.
+  const saveFromMenu = async (noteId: string, patch: CardMenuPatch): Promise<void> => {
+    const full = await getNote(noteId)
+    await saveNote({ ...full, ...patch })
+  }
   const onCellDrop = (e: React.DragEvent, rowId: string, colId: string): void => {
     e.preventDefault()
     const cardId = e.dataTransfer.getData('text/plain')
@@ -1374,15 +1396,39 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
 
       {menu && (
         <div className="context-menu" style={{ left: menu.x, top: menu.y }}>
-          <button
-            onClick={() => {
-              const card = board.cards.find((c) => c.id === menu.cardId)
-              const note = card && noteForCard(notes, card.noteUid)
-              if (note) openNote(note.id)
-            }}
-          >
-            Open note
-          </button>
+          <button onClick={() => menuNote && openNote(menuNote.id)}>Open note</button>
+          {menuNote && (
+            <>
+              <div className="context-menu-sep" />
+              {cardMenuGroups(statuses, menuNote).map((group) => (
+                <div
+                  key={group.id}
+                  className={[
+                    'context-submenu',
+                    // Near the right or bottom edge the list opens left or upward instead.
+                    menu.x > window.innerWidth - 480 ? 'flip' : '',
+                    menu.y > window.innerHeight / 2 ? 'up' : ''
+                  ].join(' ')}
+                >
+                  {/* Hovering opens the list; a click on the item itself keeps the menu open. */}
+                  <button className="context-submenu-item" onClick={(e) => e.stopPropagation()}>
+                    {group.label}
+                    <span className="context-submenu-arrow">▸</span>
+                  </button>
+                  <div className="context-menu">
+                    {group.choices.map((c) => (
+                      <button key={c.key} onClick={() => void saveFromMenu(menuNote.id, c.patch)}>
+                        <span className="context-menu-check">{c.checked ? '✓' : ''}</span>
+                        {c.icon && <span className="context-menu-icon">{c.icon}</span>}
+                        {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div className="context-menu-sep" />
+            </>
+          )}
           <button
             className="danger"
             onClick={() => {
