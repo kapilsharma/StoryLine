@@ -7,13 +7,14 @@ import {
 } from '@shared/types'
 import type { BoardData } from '@shared/ipc'
 import { cardStatuses, findCardStatus } from '@shared/cardStatus'
-import { cardMenuGroups, type CardMenuPatch } from '@shared/cardMenu'
+import { cardImageActions, cardMenuGroups, type CardMenuPatch } from '@shared/cardMenu'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import type { CardImageTitle } from '@shared/config'
 import { desktopAssetResolver, staticAssetResolver } from '@shared/assets'
 import { MANUSCRIPT_ROW_ID, cellKey, isManuscriptCard, manuscriptLevel } from '@shared/manuscript'
 import { useStore } from '../../store'
 import { usePrompt } from '../PromptModal'
+import { CardImageDialog } from '../CardImageField'
 import { useBoardUi } from './BoardUiContext'
 import { CardHoverTipHost, showCardHoverTip, hideCardHoverTip } from './CardHoverTip'
 import {
@@ -422,6 +423,8 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   const colGroups = data.colGroups ?? NO_GROUPS
 
   const [menu, setMenu] = useState<ContextMenu | null>(null)
+  // The card menu's image chooser (#235): which note, and its current image.
+  const [imageFor, setImageFor] = useState<{ noteId: string; image: string | undefined } | null>(null)
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   // Live width while the header column is being dragged; null when it isn't.
@@ -864,8 +867,8 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   // The note of the card whose menu is open.
   const menuCard = menu ? board.cards.find((c) => c.id === menu.cardId) : undefined
   const menuNote = menuCard && noteForCard(notes, menuCard.noteUid)
-  // Status and % complete from the card menu (#234): one pick, saved at once, as
-  // in the popup. The board's notes have no body, so the save starts from the
+  // Status, % complete and image from the card menu (#234, #235): one pick,
+  // saved at once, as in the popup. The board's notes have no body, so the save starts from the
   // full note or it would empty the body.
   const saveFromMenu = async (noteId: string, patch: CardMenuPatch): Promise<void> => {
     const full = await getNote(noteId)
@@ -1394,6 +1397,14 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
 
       <CardHoverTipHost />
 
+      {imageFor && (
+        <CardImageDialog
+          image={imageFor.image}
+          onChange={(image) => void saveFromMenu(imageFor.noteId, { image })}
+          onClose={() => setImageFor(null)}
+        />
+      )}
+
       {menu && (
         <div className="context-menu" style={{ left: menu.x, top: menu.y }}>
           <button onClick={() => menuNote && openNote(menuNote.id)}>Open note</button>
@@ -1425,6 +1436,18 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
                     ))}
                   </div>
                 </div>
+              ))}
+              {cardImageActions(menuNote).map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() =>
+                    a.patch
+                      ? void saveFromMenu(menuNote.id, a.patch)
+                      : setImageFor({ noteId: menuNote.id, image: menuNote.image })
+                  }
+                >
+                  {a.label}
+                </button>
               ))}
               <div className="context-menu-sep" />
             </>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Modal } from './Modal'
 import { ASSETS_DIR, desktopAssetResolver, isImageAsset, staticAssetResolver } from '@shared/assets'
 import { useStore } from '../store'
 
@@ -159,39 +160,135 @@ export function CardImageField({ image, onChange, tags, hover, className }: Prop
         {error && <p className="error small card-image-error">{error}</p>}
       </div>
       {choices && (
-        <div className="card-image-chooser" role="group" aria-label="Choose an image">
-          <div className="card-image-chooser-head">
-            <button type="button" className="btn small" onClick={() => void upload()}>
-              Upload new image…
-            </button>
-            <span className="muted small">
-              {choices.length ? 'or pick one already on this board' : 'No images on this board yet.'}
-            </span>
-            <button
-              type="button"
-              className="icon-btn card-image-chooser-close"
-              onClick={() => setChoices(null)}
-              aria-label="Close image chooser"
-              title="Close"
-            >
-              ✕
-            </button>
-          </div>
-          {choices.length > 0 && (
-            <div className="card-image-grid">
-              {choices.map((file) => (
-                <AssetThumb
-                  key={file}
-                  file={file}
-                  current={image === `${ASSETS_DIR}/${file}`}
-                  onPick={() => chooseExisting(file)}
-                />
-              ))}
-            </div>
-          )}
+        <CardImageChooser
+          image={image}
+          choices={choices}
+          onPick={chooseExisting}
+          onUpload={() => void upload()}
+          onClose={() => setChoices(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * The image chooser itself: **Upload new image…**, or one of the pictures
+ * already in the board's assets folder. Shared by the note's Image field and
+ * the card menu's dialog (#235), so the two look and behave the same.
+ */
+function CardImageChooser({
+  image,
+  choices,
+  onPick,
+  onUpload,
+  onClose
+}: {
+  image: string | undefined
+  /** File names in the board's assets folder. */
+  choices: string[]
+  onPick: (file: string) => void
+  onUpload: () => void
+  /** Shows a close button; the dialog has its own way out. */
+  onClose?: () => void
+}): JSX.Element {
+  return (
+    <div className="card-image-chooser" role="group" aria-label="Choose an image">
+      <div className="card-image-chooser-head">
+        <button type="button" className="btn small" onClick={onUpload}>
+          Upload new image…
+        </button>
+        <span className="muted small">
+          {choices.length ? 'or pick one already on this board' : 'No images on this board yet.'}
+        </span>
+        {onClose && (
+          <button
+            type="button"
+            className="icon-btn card-image-chooser-close"
+            onClick={onClose}
+            aria-label="Close image chooser"
+            title="Close"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      {choices.length > 0 && (
+        <div className="card-image-grid">
+          {choices.map((file) => (
+            <AssetThumb
+              key={file}
+              file={file}
+              current={image === `${ASSETS_DIR}/${file}`}
+              onPick={() => onPick(file)}
+            />
+          ))}
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Choose or change a card's image from the board's right-click menu (#235),
+ * without opening the note. Picking an existing picture or uploading a new one
+ * calls `onChange` with its `assets/<file>` reference and closes.
+ */
+export function CardImageDialog({
+  image,
+  onChange,
+  onClose
+}: {
+  image: string | undefined
+  onChange: (image: string) => void
+  onClose: () => void
+}): JSX.Element {
+  const { pickAsset, listImageAssets } = useStore()
+  const [choices, setChoices] = useState<string[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    listImageAssets()
+      .then((list) => !cancelled && setChoices(list))
+      .catch((err) => !cancelled && setError(err instanceof Error ? err.message : String(err)))
+    return () => {
+      cancelled = true
+    }
+  }, [listImageAssets])
+
+  const pick = (next: string): void => {
+    onClose()
+    if (next !== image) onChange(next)
+  }
+
+  const upload = async (): Promise<void> => {
+    setError(null)
+    try {
+      const ref = await pickAsset(true)
+      if (ref) pick(ref.markdownPath)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <Modal title={image ? 'Change image' : 'Choose image'} onClose={onClose}>
+      {choices && (
+        <CardImageChooser
+          image={image}
+          choices={choices}
+          onPick={(file) => pick(`${ASSETS_DIR}/${file}`)}
+          onUpload={() => void upload()}
+        />
+      )}
+      {error && <p className="error small card-image-error">{error}</p>}
+      <div className="form-actions">
+        <button type="button" className="btn" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Modal>
   )
 }
 

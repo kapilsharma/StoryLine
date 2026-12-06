@@ -1,5 +1,5 @@
 /**
- * A card's right-click menu (Issue #234): what it offers, as plain data.
+ * A card's right-click menu (Issues #234, #235): what it offers, as plain data.
  *
  * StoryLine draws this with React and Zyx Plot with Obsidian's Menu, but both
  * build it from here, so a new choice or a renamed label changes in one place.
@@ -13,7 +13,7 @@ import { findCardStatus } from './cardStatus'
 import { PROGRESS_STEPS } from './cardProgress'
 
 /** The note fields the card menu can change. */
-export type CardMenuPatch = Partial<Pick<Note, 'status' | 'progress'>>
+export type CardMenuPatch = Partial<Pick<Note, 'status' | 'progress' | 'image'>>
 
 /** One choice in a list such as Status or Complete. */
 export interface CardMenuChoice {
@@ -88,4 +88,27 @@ export function cardMenuGroups(
     { id: 'progress', label: 'Complete', choices: progressChoices(note.progress) }
   ]
   return groups.filter((g) => g.choices.length > 0)
+}
+
+/**
+ * A menu item that acts at once rather than opening a list (#235). With a
+ * patch, choosing it saves that; without one, the app opens its image chooser.
+ */
+export interface CardMenuAction {
+  id: 'chooseImage' | 'removeImage'
+  label: string
+  patch?: CardMenuPatch
+}
+
+/**
+ * The card's picture (#235): choose one (or change it), and remove it when the
+ * card has one. Removing only clears the note's `image:`; the file stays in the
+ * board's assets folder, as switching the card back to Text does.
+ */
+export function cardImageActions(note: Pick<Note, 'image'>): CardMenuAction[] {
+  if (!note.image) return [{ id: 'chooseImage', label: 'Choose image…' }]
+  return [
+    { id: 'chooseImage', label: 'Change image…' },
+    { id: 'removeImage', label: 'Remove image', patch: { image: undefined } }
+  ]
 }

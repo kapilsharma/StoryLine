@@ -11,4 +11,6 @@ Every card starts as **Text**. To make it an **image card** — a map, a mood pi
 
 The card becomes an image card once a picture is chosen. Click the picture to open the chooser again and change it; choose **Text** to turn it back into a text card — the file stays in `assets/`.
 
+The board's right-click menu does the same without opening the note: **Choose image…** opens the same chooser in a small window, and on an image card **Change image…** and **Remove image** change or clear the picture. Removing it keeps the file in `assets/` too.
+
 On the board the picture is drawn at the **Image card height** setting and keeps its shape; a row holding an image card grows to fit it, and rows without one stay compact. **Image card title** puts the title **on the right** of the picture, **below** it, or shows **no text** — then only the status, 📝 and 🔗 markers sit over the picture's corner. Both are under **Settings → General**. The popup shows the picture above the tags; revision mode hides it with the title.

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { DEFAULT_CARD_STATUSES } from '@shared/cardStatus'
-import { cardMenuGroups, progressChoices, statusChoices } from '@shared/cardMenu'
+import { cardImageActions, cardMenuGroups, progressChoices, statusChoices } from '@shared/cardMenu'
 
 /**
- * The card's right-click menu (Issue #234). StoryLine and Zyx Plot both draw
+ * The card's right-click menu (Issues #234, #235). StoryLine and Zyx Plot both draw
  * it from these lists, so what it offers is tested here once.
  */
 
@@ -71,5 +71,19 @@ describe('cardMenuGroups', () => {
 
   it('leaves Status out when there is nothing to choose', () => {
     expect(cardMenuGroups([], {}).map((g) => g.id)).toEqual(['progress'])
+  })
+})
+
+describe('cardImageActions (#235)', () => {
+  it('offers Choose image for a text card', () => {
+    expect(cardImageActions({})).toEqual([{ id: 'chooseImage', label: 'Choose image…' }])
+  })
+
+  it('offers Change image and Remove image for an image card; removing clears image', () => {
+    const actions = cardImageActions({ image: 'assets/map.png' })
+    expect(actions.map((a) => a.label)).toEqual(['Change image…', 'Remove image'])
+    expect(actions[0].patch).toBeUndefined()
+    expect(actions[1].patch).toEqual({ image: undefined })
+    expect('image' in actions[1].patch!).toBe(true)
   })
 })
