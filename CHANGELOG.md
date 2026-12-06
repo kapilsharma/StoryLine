@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.25.0](https://github.com/kapilsharma/StoryLine/compare/2.24.0...2.25.0) (2026-12-06)
+
+
+### Features
+
+* **#234:** Right-click menu on notes with status and percentage complete ([d23edb5](https://github.com/kapilsharma/StoryLine/commit/d23edb585473c09a561176ed2c777fd38e237df4))
+* **#235:** Set image ([9cc2af0](https://github.com/kapilsharma/StoryLine/commit/9cc2af0fd5c6c5359b49b5534140017c6b97068b))
+
 ## [2.24.0](https://github.com/kapilsharma/StoryLine/compare/2.23.0...2.24.0) (2026-12-05)
 
 
