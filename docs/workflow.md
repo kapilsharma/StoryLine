@@ -2,10 +2,12 @@
 
 Internal notes on how versions, releases and installers are produced.
 
+> **Releases stopped after 2.25.0 (#240).** `release-please.yml`, `release-please-config.json` and `.release-please-manifest.json` were removed, so there are no more version bumps, changelog entries or GitHub Releases. `ci.yml` and the manual `build-installers.yml` remain: installers can still be built on demand (see below). The release-please parts of this page are kept for reference, should releases ever restart (restore the files from git history).
+
 ## Overview
 
 - **Versioning:** [release-please](https://github.com/googleapis/release-please) reads Conventional Commits on `main` and opens a *release PR*. Merging it bumps `package.json` + `CHANGELOG.md`, tags (bare `MAJOR.MINOR.PATCH`, no `v`) and creates a GitHub Release. See `CONTRIBUTING.md`.
-- **Installers:** built by a **manual** GitHub Actions workflow (see below) for macOS, Windows and Linux, and uploaded to a chosen Release.
+- **Installers:** built by a **manual** GitHub Actions workflow (see below) for macOS, Windows and Linux, and attached to the workflow run as downloadable artifacts.
 - **Signing:** installers are currently **unsigned** (see "Unsigned installs"). Code signing / notarization is a later issue (Need `$ 100` for every platform, can't afford right now).
 - **Auto-update:** not yet implemented (a later issue; will use `electron-updater`).
 
@@ -21,56 +23,21 @@ Target installer should be build on given machine. Like macOS `.dmg` (arm64 + x6
 
 Icons live in `build/` (`icon.icns`, `icon.ico`, `icon.png`), generated from `ZNLogo.png`. Packaging config is `electron-builder.yml`.
 
-## Manual installer workflow (build only when ready for new version release)
+## Manual installer workflow (build on demand)
 
-Because Actions is free on public repos but we don't need a build on every patch, installers are built **on demand**, not automatically. When we want binaries for a release:
+Installers are built **on demand**, not on every push, and are attached to the workflow run rather than a GitHub Release, so no tag, version bump or release is needed:
 
-1. Cut the release first (merge the release-please PR → tag + GitHub Release exist).
-2. Actions → **build-installers** → *Run workflow* → enter the tag (e.g. `0.1.1`).
-3. Each OS runner builds its installer and uploads it to that Release.
-
-Defined in `.github/workflows/build-installers.yml`:
-
-```yaml
-name: build-installers
-
-on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag to build & attach installers to (e.g. 0.1.1)'
-        required: true
-
-permissions:
-  contents: write # upload assets to the Release
-
-jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag }} # build the exact released code
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      # electron-builder builds the current runner's OS target by default and
-      # uploads to the GitHub Release matching package.json's version.
-      - run: npm run build:app -- --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
+1. Actions → **build-installers** → *Run workflow*. Leave **ref** as `main`, or enter a branch, tag or commit.
+2. Each OS runner (macOS, Windows, Linux) builds its installer with `--publish never`.
+3. When the run finishes, open it and download the **Artifacts** at the bottom: `installers-macOS`, `installers-Windows`, `installers-Linux`. Each is a zip holding the `.dmg`, `.exe` or `.AppImage`.
 
 Notes:
+- You must be signed in to GitHub to download artifacts. They are kept for 30 days (`retention-days` in the workflow).
+- The installer file name uses the `version` in `package.json` at that ref. Without release-please, that version no longer changes on its own, so two builds can share a name; bump it by hand if you need to tell them apart.
 - Do **not** set `ELECTRON_SKIP_BINARY_DOWNLOAD` here — packaging needs the real Electron runtime (the CI *test* workflow skips it because it only typechecks/tests/builds).
-- `--publish always` uses the `publish:` block in `electron-builder.yml` and `GH_TOKEN` to attach `.dmg` / `.exe` / `.AppImage` (plus `latest*.yml` update metadata) to the Release for that version.
-- The tag's `package.json` version must match the Release (release-please guarantees this).
+- The `publish:` block in `electron-builder.yml` is unused by this workflow; it only applies to a build run with `--publish always`.
+
+Defined in [`.github/workflows/build-installers.yml`](../.github/workflows/build-installers.yml).
 
 ## Unsigned installs (what users see)
 

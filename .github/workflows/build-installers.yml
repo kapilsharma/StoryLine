@@ -1,15 +1,17 @@
 name: build-installers
 
-# Manual only: build & upload installers for a chosen release (see docs/workflow.md).
+# Manual only: build installers on demand and attach them to this workflow run
+# (Actions → the run → Artifacts). No tag or GitHub Release needed (see docs/workflow.md).
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Release tag to build & attach installers to (e.g. 0.2.0)'
-        required: true
+      ref:
+        description: 'Branch, tag or commit to build'
+        required: false
+        default: 'main'
 
 permissions:
-  contents: write # upload assets to the Release
+  contents: read
 
 jobs:
   build:
@@ -21,15 +23,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag }} # build the exact released code
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
-      # electron-builder builds the current runner's OS target by default and
-      # uploads to the GitHub Release matching package.json's version.
+      # electron-builder builds the current runner's OS target into release/.
       # (Do NOT skip the Electron binary download here — packaging needs it.)
-      - run: npm run build:app -- --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run build:app -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+          if-no-files-found: error
+          retention-days: 30

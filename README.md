@@ -4,6 +4,13 @@ A desktop app for **visual story planning**. The core interface is a structured 
 
 > Built as a personal tool. Not affiliated with any other story-planning software.
 
+> [!IMPORTANT]
+> **ZN Story Line is no longer developed for others.** 2.25.0 is the last release.
+>
+> - **For planning, use [Zyx Plot](https://github.com/kapilsharma/ZyxPlot)**, an Obsidian plugin that grew out of this app. It opens your existing Story Line project folders as they are: same files on disk, nothing to convert. It installs from Obsidian's community plugins, with no security warnings.
+> - **This repo stays public for publishing static sites.** The [static-site export](#publishing-a-static-site) still works from a checkout, and reads projects saved by Zyx Plot: `npm install`, `npm run build:web`, then `npm run export:static -- --project <folder> --out <folder>`.
+> - Running from source (`npm run dev`) avoids the warnings the unsigned installers show on Windows and macOS.
+
 ## Inspiration
 
 ZN Story Line (short for **Zoey Nyxx Story Line**), named after the lead character of my in-progress novel series. It grew out of a few things:
@@ -105,7 +112,7 @@ npm run dev      # launch the app in development mode
 
 ### About the prebuilt installers
 
-GitHub Releases includes a `.dmg` (macOS) and a `.exe` (Windows), but neither is code-signed — code signing costs $99/year on macOS, which isn't worth it for a personal open-source project with no other users yet. As a result:
+2.25.0 is the last release with installers on its GitHub Release page. For a newer build, the repo owner runs the manual **build-installers** workflow (Actions tab), which attaches the installers to the workflow run; see [`docs/workflow.md`](./docs/workflow.md). The installers include a `.dmg` (macOS) and a `.exe` (Windows), but neither is code-signed — code signing costs $99/year on macOS, which isn't worth it for a personal open-source project with no other users yet. As a result:
 
 - **macOS**: opening the installed app shows *"Apple could not verify ... is free of malware"* with only Close / Move to Bin. Fix it by running `xattr -cr "/Applications/ZN Story Line.app"` in Terminal, then open the app normally.
 - **Windows**: SmartScreen shows a "Windows protected your PC" warning, but it has a **More info → Run anyway** button, so it can be dismissed without Terminal.
