@@ -29,9 +29,11 @@ Notes:
 - A breaking change is marked with a **`!`** before the colon (`feat(#12)!:`) or a `BREAKING CHANGE:` line in the commit body — **not** a `BREAKING CHANGE(scope):` prefix.
 - The scope in parentheses is free-form; here we use the **issue number** (e.g. `(#12)`) so releases link back to issues.
 
-## Releases (automated)
+## Releases (stopped)
 
-Releases are handled by [release-please](https://github.com/googleapis/release-please):
+**There are no more releases: 2.25.0 was the last.** ZN Story Line is kept only for publishing static sites, and the release-please workflow was removed (#240). New features go to [Zyx Plot](https://github.com/kapilsharma/ZyxPlot). Installers can still be built on demand with the manual **build-installers** workflow, which attaches them to the workflow run instead of a release (see [`docs/workflow.md`](./docs/workflow.md)). The rest of this section describes how releases worked.
+
+Releases were handled by [release-please](https://github.com/googleapis/release-please):
 
 1. When conventional commits land on `main`, release-please opens/updates a **release PR** that bumps `package.json`, updates `CHANGELOG.md`, and lists the changes.
 2. Merging that release PR creates the git tag (bare `MAJOR.MINOR.PATCH`, no `v` prefix) and a GitHub Release.
