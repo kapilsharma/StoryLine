@@ -279,6 +279,14 @@ export interface BoardPreset {
 export interface Board {
   id: string
   name: string
+  /**
+   * What the board is for, as plain text (Zyx Plot #34, #242). Written by Zyx
+   * Plot; shown when the mouse rests on the board's tab, here and on the
+   * published site.
+   *
+   * Optional: absent means none, and Zyx Plot never writes an empty one.
+   */
+  description?: string
   cards: Card[]
   hiddenRows: string[]
   hiddenCols: string[]

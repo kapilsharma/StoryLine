@@ -468,6 +468,8 @@ function normalizeBoard(raw: Partial<Board> & { id: string; name: string }): Boa
   return {
     id: raw.id,
     name: raw.name,
+    // Only a non-empty string; kept right after `name`, where Zyx Plot writes it (#242).
+    ...(typeof raw.description === 'string' && raw.description.trim() ? { description: raw.description } : {}),
     cards: raw.cards ?? [],
     hiddenRows: raw.hiddenRows ?? [],
     hiddenCols: raw.hiddenCols ?? [],

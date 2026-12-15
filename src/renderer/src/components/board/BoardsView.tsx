@@ -18,6 +18,7 @@ import { useBoardUi } from './BoardUiContext'
 import { addBoardMember, nonMembers } from './grid-utils'
 import { rowLabel, timelineLabel } from '@shared/project'
 import { useMenuCommands } from '../../lib/menuBridge'
+import { boardTabTitle } from './boardTab'
 
 const MIME_BOARD = 'application/x-znstoryline-board'
 
@@ -34,7 +35,8 @@ export function BoardsView(): JSX.Element {
     reorderBoards,
     saveBoard,
     config,
-    updateSettings
+    updateSettings,
+    readOnly
   } = useStore()
   const ask = usePrompt()
   const { panel, openPanel, closePanel, filtersOpen, clearFilters } = useBoardUi()
@@ -239,7 +241,7 @@ export function BoardsView(): JSX.Element {
               const dragged = e.dataTransfer.getData(MIME_BOARD)
               if (dragged) onTabDrop(dragged, b.id, e)
             }}
-            title="Drag to reorder · double-click or right-click to rename · right-click to delete"
+            title={boardTabTitle(b, readOnly)}
           >
             {b.name}
           </div>
