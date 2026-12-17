@@ -94,7 +94,8 @@ describe('card colours (#245)', () => {
   it('keeps the colour on a masked card in revision mode', async () => {
     await boot()
     await userEvent.click(screen.getByTitle(/revision mode/i))
-    await waitFor(() => expect(document.querySelectorAll('.board-card.masked')).toHaveLength(4))
+    // A longer wait: the whole board re-renders masked, slow when the full suite runs in parallel.
+    await waitFor(() => expect(document.querySelectorAll('.board-card.masked')).toHaveLength(4), { timeout: 5000 })
     // The stripes are drawn with --card-bg, so they take the colour.
     const [red] = [...document.querySelectorAll<HTMLElement>('.board-card.masked')]
     expect(bg(red)).toBe(cardColors('red', 'light')!.background)

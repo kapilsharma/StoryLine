@@ -168,4 +168,24 @@ describe('the editor opened at a heading (#244)', () => {
     const textarea = await openAt(body.replace(/\n/g, '\r\n'), 'Aftermath#Notes')
     await waitFor(() => expect(textarea.selectionStart).toBe(body.indexOf('## Notes')))
   })
+  it('keeps the Windows line endings of a body when only the title changes', async () => {
+    const crlf = body.replace(/\n/g, '\r\n')
+    const saveNote = vi.fn().mockResolvedValue(snapshot)
+    const api = makeApi({
+      openProject: vi.fn().mockResolvedValue(snapshot),
+      getNote: vi.fn().mockResolvedValue({ id: 'the-arrival', uid: 'n_1', title: 'The Arrival', body: crlf }),
+      saveNote
+    })
+    function Harness(): JSX.Element {
+      const { activeBoardId } = useStore()
+      return activeBoardId ? <EditorPage target={{ kind: 'note', boardId: 'b1', id: 'the-arrival' }} /> : <span>booting</span>
+    }
+    renderWithProviders(<Harness />, { bootRoot: '/project' })
+    await waitFor(() => expect(api.openProject).toHaveBeenCalled())
+    const title = await screen.findByPlaceholderText('Title')
+    await waitFor(() => expect((title as HTMLInputElement).value).toBe('The Arrival'))
+    await userEvent.type(title, '!')
+    await waitFor(() => expect(saveNote).toHaveBeenCalled(), { timeout: 3000 })
+    expect(saveNote.mock.calls[0][2]).toMatchObject({ title: 'The Arrival!', body: crlf })
+  })
 })
