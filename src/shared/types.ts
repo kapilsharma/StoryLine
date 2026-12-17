@@ -266,6 +266,14 @@ export interface Card {
    * another chapter can't leave the cell misaligned.
    */
   cell?: ManuscriptCellRef
+  /**
+   * Zyx Plot #74 (#249), calendar rows only: how far into its first column the
+   * bar starts, 0–100 (% of the column). Absent = at the column's start.
+   * StoryLine keeps it (cards are stored whole) but doesn't draw it.
+   */
+  startAt?: number
+  /** Zyx Plot #74 (#249): how far into its last column the bar ends, 0–100. Absent = at the column's end. */
+  endAt?: number
 }
 
 /** A saved show/hide configuration for a board. */

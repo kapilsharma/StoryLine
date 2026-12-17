@@ -96,6 +96,18 @@ describe('TimelineForm — editing', () => {
     })
   })
 
+  it('keeps keys the form does not show, such as Zyx Plot column dates (#250)', async () => {
+    const custom = { date: '1893', end: '1897', aliases: ['First'] }
+    const api = await renderForm({ ...timeline[1], custom })
+    await userEvent.type(screen.getByLabelText('Label'), ' revised')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.saveTimelineUnit).toHaveBeenCalled())
+    expect((api.saveTimelineUnit as ReturnType<typeof vi.fn>).mock.calls[0][2]).toMatchObject({
+      label: 'Chapter 2 revised',
+      custom
+    })
+  })
+
   it('moving a column back to the top level removes its parent rather than writing an empty string', async () => {
     const api = await renderForm(timeline[0])
     await userEvent.selectOptions(screen.getByLabelText('Inside'), '')
