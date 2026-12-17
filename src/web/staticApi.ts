@@ -86,7 +86,8 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
   const snapshot = (): ProjectSnapshot => ({
     root: STATIC_ROOT,
     project: bundle.project,
-    boards
+    boards,
+    ...(bundle.projectFolder ? { folder: bundle.projectFolder } : {})
   })
   const config = (): AppConfig => ({ recents: [], settings })
 

@@ -7,6 +7,8 @@ import { WordCount } from './WordCount'
 import { useAssetInsert } from './useAssetInsert'
 import { CardImageField } from './CardImageField'
 import { useWikiLinkComplete } from './useWikiLinkComplete'
+import { findHeading } from '@shared/deepLink'
+import { markdownHeadings } from '../lib/zyxLinks'
 import {
   HEADING_LEVELS,
   INLINE_TOOLS,
@@ -86,6 +88,33 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // A Zyx Plot link to a heading (#244): once loaded, put the caret on it. The
+  // preview follows the caret's block, so it scrolls there too. Matched the way
+  // Zyx Plot and Obsidian match a heading link (`A#B` is B under A).
+  useEffect(() => {
+    if (!loaded || !target.heading) return
+    const headings = markdownHeadings(body)
+    const i = findHeading(headings, target.heading)
+    if (i < 0) return
+    const at = headings[i].offset
+    setCaret(at)
+    setHead(at)
+    // A textarea turns `\r\n` into `\n`, so in a file with Windows line endings
+    // its positions run one short per line break before the heading.
+    const inTextarea = at - (body.slice(0, at).match(/\r/g)?.length ?? 0)
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (!el) return
+      // Selection first, then focus: the browser scrolls the textarea to its
+      // caret on focus, not on a selection set while it already has focus.
+      el.blur()
+      el.setSelectionRange(inTextarea, inTextarea)
+      el.focus()
+    })
+    // Only when the note first arrives, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
 
   // Debounced auto-save. Skipped entirely when read-only: you can still type and
   // watch the preview, but firing a doomed save every second would just spam the

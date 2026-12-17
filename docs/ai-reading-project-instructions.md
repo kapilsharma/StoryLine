@@ -282,6 +282,12 @@ or a cut scene. Read it, but don't place it in the timeline.
 
 - `[[note-id]]` or `[[note-id|label]]` — wiki-link to another **note on the same
   board**, by filename stem.
+- `[[Project.zyxp#Board#Item#Heading|label]]` — a Zyx Plot link to a board, card,
+  chapter or character on **any board**, optionally to a heading in its note.
+  `Project.zyxp` is Zyx Plot's link file, named after the project folder. Every
+  part after the file is optional from the right. The item may start with
+  `card:`, `chapter:` or `character:`, and is matched by name (case ignored),
+  else by id.
 - `![caption](assets/map.png)` — an image in that board's `assets/` folder.
 - Otherwise ordinary Markdown (headings, lists, tables, footnotes).
 
