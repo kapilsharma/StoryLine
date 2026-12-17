@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.27.0](https://github.com/kapilsharma/StoryLine/compare/2.26.0...2.27.0) (2026-12-17)
+
+Brings StoryLine in line with Zyx Plot 1.8.5: it keeps everything Zyx Plot writes, and the published site shows it.
+
+### Features
+
+* **#244:** Zyx Plot links (`[[Project.zyxp#Board#Item#Heading]]`) open the board, card, chapter or character they name, at the heading; links that lead nowhere show as broken ([d41351d](https://github.com/kapilsharma/StoryLine/commit/d41351d710730629471e701cfe447d82b51fcd61))
+* **#245:** Card background colours from the note's `color:` property, as Zyx Plot draws them ([e59990b](https://github.com/kapilsharma/StoryLine/commit/e59990b4bcb72c77b9ef536c90fd3ef7789ee3e8))
+
+
+### Bug Fixes
+
+* **#246:** New scenes start with no body, without the `## Notes` / `## Research` skeleton ([1b88f24](https://github.com/kapilsharma/StoryLine/commit/1b88f24cc4ed88ddf7db2c74b5e2242250985af1))
+* **#247:** Birthdays and deaths in BC (`85000 BC`) are read, shown and kept, instead of deleted on save ([71b9267](https://github.com/kapilsharma/StoryLine/commit/71b92676e33391183493480056fca9b80e8f7fe7))
+* **#248:** A board's `progress` is kept in board.json ([d2368d7](https://github.com/kapilsharma/StoryLine/commit/d2368d7009480806ba987f1391e1682efebcdd31))
+* **#249, #250:** Card `startAt` / `endAt`, column `date` / `end`, note `dependsOn` and `calendarRow` are kept, also through the column and character forms ([0160320](https://github.com/kapilsharma/StoryLine/commit/016032065c10dd5210c67cec8761eb5ad746ff1d))
+* **#251:** Dates in frontmatter are read as text, as in Obsidian, so a save no longer rewrites or deletes them ([35de34a](https://github.com/kapilsharma/StoryLine/commit/35de34a69693086e5ad45802c51b739d0df221cc))
+
+## [2.26.0](https://github.com/kapilsharma/StoryLine/compare/2.25.0...2.26.0) (2026-12-15)
+
+
+### Features
+
+* **#242:** Board description, shown when the mouse rests on a board's tab ([9cb818f](https://github.com/kapilsharma/StoryLine/commit/9cb818f0f4cd81e8270c81754be4a17f5129fe2b))
+
 ## [2.25.0](https://github.com/kapilsharma/StoryLine/compare/2.24.0...2.25.0) (2026-12-06)
 
 
