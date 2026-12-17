@@ -213,6 +213,13 @@ export interface Note {
    */
   image?: string
   /**
+   * The card's background colour (#245, Zyx Plot #38): a name (`red` … `grey`)
+   * or a hex colour (`#rrggbb`), see `src/shared/cardColor.ts`. Kept as written;
+   * a value that isn't a colour is simply not shown. Absent = none. Set in Zyx
+   * Plot; StoryLine only shows it.
+   */
+  color?: string
+  /**
    * Frontmatter keys StoryLine doesn't know (Issue #227): `aliases`,
    * `cssclasses`, a property added in Obsidian or another tool. Never shown in
    * the UI; kept as read and written back after the known keys, so saving a
@@ -266,6 +273,14 @@ export interface Card {
    * another chapter can't leave the cell misaligned.
    */
   cell?: ManuscriptCellRef
+  /**
+   * Zyx Plot #74 (#249), calendar rows only: how far into its first column the
+   * bar starts, 0–100 (% of the column). Absent = at the column's start.
+   * StoryLine keeps it (cards are stored whole) but doesn't draw it.
+   */
+  startAt?: number
+  /** Zyx Plot #74 (#249): how far into its last column the bar ends, 0–100. Absent = at the column's end. */
+  endAt?: number
 }
 
 /** A saved show/hide configuration for a board. */
@@ -287,6 +302,12 @@ export interface Board {
    * Optional: absent means none, and Zyx Plot never writes an empty one.
    */
   description?: string
+  /**
+   * How far along the board is, 0–100 (Zyx Plot #63, #248), set by hand in Zyx
+   * Plot. StoryLine only keeps it: not shown, here or on the published site.
+   * Absent = not tracked.
+   */
+  progress?: number
   cards: Card[]
   hiddenRows: string[]
   hiddenCols: string[]

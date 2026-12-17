@@ -95,7 +95,14 @@ function Root(): JSX.Element {
       {snapshot ? <ProjectView /> : fallback}
       {/* Fullscreen editor overlays everything; the view underneath keeps its
           state, so closing returns to exactly where you were. */}
-      {editorTarget && <EditorPage key={`${editorTarget.kind}:${editorTarget.id}`} target={editorTarget} />}
+      {/* Keyed by board and heading too: a Zyx Plot link (#244) can reach the
+          same id on another board, or another heading in the same note. */}
+      {editorTarget && (
+        <EditorPage
+          key={`${editorTarget.boardId}:${editorTarget.kind}:${editorTarget.id}#${editorTarget.heading ?? ''}`}
+          target={editorTarget}
+        />
+      )}
       <ErrorToast />
       <AppMenu />
       {readOnly && <CreditFooter />}

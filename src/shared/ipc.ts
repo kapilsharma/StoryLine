@@ -71,6 +71,11 @@ export interface ProjectSnapshot {
   root: string
   project: Project
   boards: BoardData[]
+  /**
+   * The project folder's name, where `root` doesn't give it: a published site,
+   * whose root is `/` (#244). Absent in the app, where it is the end of `root`.
+   */
+  folder?: string
 }
 
 /**

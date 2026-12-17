@@ -1,5 +1,5 @@
 import { promises as fs } from 'fs'
-import { dirname, join } from 'path'
+import { basename, dirname, join } from 'path'
 import { EXPORT_FORMAT_VERSION, SNAPSHOT_GLOBAL, entityBodyKey, type ExportBundle } from '@shared/export'
 import { DEFAULT_SETTINGS, type AppSettings, type Theme } from '@shared/config'
 import { ASSETS_DIR } from '@shared/assets'
@@ -146,7 +146,10 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
       : { ...snapshot.project, boards: selected, manuscriptLevel: undefined },
     boards,
     entityBodies,
-    settings: options.settings ?? { ...DEFAULT_SETTINGS }
+    settings: options.settings ?? { ...DEFAULT_SETTINGS },
+    // The folder's name only, never its path (#244): Zyx Plot names its link file
+    // after it, so the site can tell this project's links from another's.
+    projectFolder: basename(root)
   }
 }
 

@@ -7,6 +7,7 @@ import {
   type Theme
 } from '@shared/config'
 import { isAssetPath, type AssetResolver } from '@shared/assets'
+import { zyxLabel, zyxTarget, type ZyxTarget } from './zyxLinks'
 
 /**
  * Markdown rendering for previews (editor + note popup) plus the CSS variables
@@ -17,7 +18,8 @@ import { isAssetPath, type AssetResolver } from '@shared/assets'
  *  - `==highlight==` → `<mark>` (the original custom extension).
  *  - **Fenced-code syntax highlighting** via highlight.js (Issue #64).
  *  - **Footnotes** — `[^1]` references and `[^1]: …` definitions (Issue #64).
- *  - **`[[wiki-links]]`** between notes, with optional `|label` (Issue #65).
+ *  - **`[[wiki-links]]`** between notes, with optional `|label` (Issue #65),
+ *    and Zyx Plot links to a board, card, chapter or character (Issue #244).
  *
  * Math (KaTeX/MathJax) is deliberately *not* included — see the note on
  * {@link renderMarkdown}.
@@ -47,6 +49,8 @@ interface WikiLinkToken extends Tokens.Generic {
   type: 'wikilink'
   target: string
   label: string
+  /** A Zyx Plot link (`[[X.zyxp#Board#Item]]`, #244) rather than a note link. */
+  zyx?: ZyxTarget
 }
 
 interface FootnoteRefToken extends Tokens.Generic {
@@ -101,16 +105,27 @@ marked.use({
         if (!m) return undefined
         const target = m[1].trim()
         if (!target) return undefined
+        // A link to a board, card, chapter or character through Zyx Plot's link
+        // file (#244). Its label is its last part, never the raw `X.zyxp#…`.
+        const zyx = zyxTarget(target) ?? undefined
         const token: WikiLinkToken = {
           type: 'wikilink',
           raw: m[0],
           target,
-          label: (m[2] ?? m[1]).trim()
+          label: (m[2] ?? (zyx ? zyxLabel(zyx) : m[1])).trim(),
+          zyx
         }
         return token
       },
       renderer(token) {
         const t = token as WikiLinkToken
+        if (t.zyx) {
+          // Resolved at click time, like note links; marked broken by markBrokenZyxLinks.
+          return (
+            `<a href="#" class="wikilink zyx-link" data-zyx-project="${esc(t.zyx.project)}" ` +
+            `data-zyx-link="${esc(t.zyx.subpath)}">${esc(t.label)}</a>`
+          )
+        }
         return `<a href="#" class="wikilink" data-note-id="${esc(t.target)}">${esc(t.label)}</a>`
       }
     },

@@ -48,6 +48,8 @@ export interface EditorTarget {
   id: string
   /** What a followed wiki-link left (#219) — where Back returns to. */
   prev?: EditorTarget
+  /** A heading to put the caret on once loaded (a Zyx Plot link, #244): `A#B` for B under A. */
+  heading?: string
 }
 
 /**
@@ -180,6 +182,12 @@ interface StoreValue {
   closeEditor: () => void
   /** Open a linked note in the editor, remembering the current one for Back (#219). */
   followEditorLink: (noteId: string) => void
+  /**
+   * Open a note, character, column or group on any board in the fullscreen
+   * editor, switching to that board first (a Zyx Plot link, #244). From the
+   * editor, Back returns to where the link was followed.
+   */
+  openLinkTarget: (target: Omit<EditorTarget, 'prev'>) => void
   /** Return to what the editor showed before the last followed link. */
   editorBack: () => void
 
@@ -459,7 +467,19 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
   const followEditorLink = useCallback((noteId: string) => {
     setEditorTarget((cur) => (cur ? { kind: 'note', boardId: cur.boardId, id: noteId, prev: cur } : cur))
   }, [])
-  const editorBack = useCallback(() => setEditorTarget((cur) => cur?.prev ?? null), [])
+  const openLinkTarget = useCallback((target: Omit<EditorTarget, 'prev'>) => {
+    // The editor reads through the active board (getNote, getEntityBody), so the
+    // board switches with it: the ref is updated as this provider renders,
+    // before the editor's load effect runs.
+    setActiveBoardId(target.boardId)
+    setEditorTarget((cur) => (cur ? { ...target, prev: cur } : { ...target }))
+  }, [])
+  // Back may cross boards since #244, so it takes its board with it.
+  const editorBack = useCallback(() => {
+    const prev = editorTarget?.prev ?? null
+    if (prev && prev.boardId !== activeBoardRef.current) setActiveBoardId(prev.boardId)
+    setEditorTarget(prev)
+  }, [editorTarget])
 
   const [revealTarget, setRevealTarget] = useState<RevealTarget | null>(null)
   const revealCharacter = useCallback((id: string) => {
@@ -607,11 +627,12 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
       openEditor,
       closeEditor,
       followEditorLink,
+      openLinkTarget,
       editorBack,
       revealTarget,
       revealCharacter
     }),
-    [config, snapshot, loading, error, clearError, readOnly, boards, activeBoardId, activeBoard, graph, views, activeViewId, activeView, newProject, openPicker, openByPath, removeRecent, closeProject, updateSettings, toggleWordCount, mutate, mutateBoard, getNote, searchNotes, importAsset, pickAsset, listImageAssets, exportStaticSite, exportDocument, getEntityBody, editorTarget, openEditor, closeEditor, followEditorLink, editorBack, revealTarget, revealCharacter]
+    [config, snapshot, loading, error, clearError, readOnly, boards, activeBoardId, activeBoard, graph, views, activeViewId, activeView, newProject, openPicker, openByPath, removeRecent, closeProject, updateSettings, toggleWordCount, mutate, mutateBoard, getNote, searchNotes, importAsset, pickAsset, listImageAssets, exportStaticSite, exportDocument, getEntityBody, editorTarget, openEditor, closeEditor, followEditorLink, openLinkTarget, editorBack, revealTarget, revealCharacter]
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import { markBrokenWikiLinks, renderFootnotes } from '../lib/markdown'
 import { blockIndexAt } from '../lib/mdBlocks'
 import { previewParts, renderBlock } from '../lib/blockPreview'
-import { usePreviewClick } from './MarkdownPreview'
+import { useMarkZyxLinks, usePreviewClick } from './MarkdownPreview'
 
 interface Props {
   markdown: string
@@ -45,6 +45,7 @@ export function BlockPreview({ markdown, caret, className, onOpenNote }: Props):
   const { activeBoard, activeBoardId, readOnly } = useStore()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const onClick = usePreviewClick(onOpenNote)
+  const markZyx = useMarkZyxLinks()
 
   const parts = useMemo(() => previewParts(markdown), [markdown])
   const known = useMemo(
@@ -60,14 +61,14 @@ export function BlockPreview({ markdown, caret, className, onOpenNote }: Props):
   )
   // Rendered HTML by block text. A fresh cache whenever anything other than the
   // text could change a block's output.
-  const cache = useMemo(() => new Map<string, string>(), [options, known, parts.linkDefs])
+  const cache = useMemo(() => new Map<string, string>(), [options, known, parts.linkDefs, markZyx])
 
   const rendered = useMemo(() => {
     const seen = new Map<string, number>()
     const out = parts.blocks.map((block) => {
       let html = cache.get(block.text)
       if (html === undefined) {
-        html = markBrokenWikiLinks(renderBlock(block.text, parts.linkDefs, options), known)
+        html = markZyx(markBrokenWikiLinks(renderBlock(block.text, parts.linkDefs, options), known))
         cache.set(block.text, html)
       }
       // Keyed by text (plus which repeat it is), so inserting a paragraph mounts
@@ -82,11 +83,11 @@ export function BlockPreview({ markdown, caret, className, onOpenNote }: Props):
       for (const text of cache.keys()) if (!live.has(text)) cache.delete(text)
     }
     return out
-  }, [parts, cache, options, known])
+  }, [parts, cache, options, known, markZyx])
 
   const footnotes = useMemo(
-    () => markBrokenWikiLinks(renderFootnotes(parts.footnotes), known),
-    [parts.footnotes, known]
+    () => markZyx(markBrokenWikiLinks(renderFootnotes(parts.footnotes), known)),
+    [parts.footnotes, known, markZyx]
   )
 
   // On a blank line between paragraphs this is the one before it, so the

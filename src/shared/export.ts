@@ -48,4 +48,11 @@ export interface ExportBundle {
    * that must never be published.
    */
   settings: AppSettings
+  /**
+   * The project folder's name, not its path (#244). Zyx Plot's links name their
+   * project by it (`[[Thettana.zyxp#…]]`). Added without bumping
+   * {@link EXPORT_FORMAT_VERSION}: optional, and an older bundle simply can't
+   * tell another project's links from this one's.
+   */
+  projectFolder?: string
 }

@@ -72,7 +72,10 @@ export function TimelineForm({
       order: initial?.order ?? 0,
       ...(form.summary.trim() ? { summary: form.summary.trim() } : {}),
       ...(form.parent ? { parent: form.parent } : {}),
-      ...(tags.length ? { tags } : {})
+      ...(tags.length ? { tags } : {}),
+      // Keys the form doesn't show (Zyx Plot's column `date` / `end`, an author's
+      // own) go back as they came: the save writes `custom` as given (#250).
+      ...(initial?.custom ? { custom: initial.custom } : {})
     }
     await saveTimelineUnit(unit)
     onSaved()

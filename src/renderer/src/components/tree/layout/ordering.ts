@@ -1,5 +1,6 @@
 import type { FamilyGraph } from '@shared/graph'
 import { birthOrder, parentsOf } from '@shared/graph'
+import { compareDates } from '@shared/dates'
 
 /**
  * Pass 3 — left-to-right order within each generation (Requirements/Feature29.md §5).
@@ -57,7 +58,7 @@ export function orderGenerations(
     const dates = u.partnerIds
       .map((p) => graph.byId.get(p)?.birthday)
       .filter((d): d is string => Boolean(d))
-      .sort()
+      .sort(compareDates) // by year, so BC comes first (#247)
     return dates[0] ?? '9999'
   }
 
@@ -65,7 +66,7 @@ export function orderGenerations(
     .map((u) => u.id)
     .filter(isRootUnion)
     .sort((a, b) => {
-      const d = earliest(a).localeCompare(earliest(b))
+      const d = compareDates(earliest(a), earliest(b))
       return d !== 0 ? d : a.localeCompare(b)
     })
 

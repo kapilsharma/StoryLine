@@ -1,7 +1,7 @@
 {
   "name": "zn-story-line",
   "productName": "ZN Story Line",
-  "version": "2.25.0",
+  "version": "2.27.0",
   "private": true,
   "description": "Visual story planning — a structured 2D grid (characters × timeline). Filesystem-first.",
   "author": "Kapil Sharma",
@@ -29,6 +29,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/js-yaml": "^3.12.10",
     "@types/node": "^25.9.3",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
@@ -46,6 +47,7 @@
   "dependencies": {
     "gray-matter": "^4.0.3",
     "highlight.js": "^11.12.0",
+    "js-yaml": "^3.15.3",
     "marked": "^18.0.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

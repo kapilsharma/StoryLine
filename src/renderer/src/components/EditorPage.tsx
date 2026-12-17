@@ -7,6 +7,8 @@ import { WordCount } from './WordCount'
 import { useAssetInsert } from './useAssetInsert'
 import { CardImageField } from './CardImageField'
 import { useWikiLinkComplete } from './useWikiLinkComplete'
+import { findHeading } from '@shared/deepLink'
+import { markdownHeadings } from '../lib/zyxLinks'
 import {
   HEADING_LEVELS,
   INLINE_TOOLS,
@@ -19,6 +21,17 @@ import {
 } from '../lib/mdFormat'
 
 const parseTags = (s: string): string[] => s.split(',').map((t) => t.trim()).filter(Boolean)
+
+/**
+ * The text as a textarea holds it: a textarea turns `\r\n` into `\n`. Loading it
+ * that way keeps state and textarea equal, so React doesn't write the value back
+ * on every render (which moves the caret, #244), and offsets agree. Typing saved
+ * `\n` before too, as the body always came from the textarea.
+ */
+const asTextarea = (s: string): string => s.replace(/\r\n?/g, '\n')
+
+/** The body to save: the text as read when it is unchanged, so its line endings stay as they were. */
+const bodyToSave = (edited: string, read: string): string => (edited === asTextarea(read) ? read : edited)
 
 /**
  * Dedicated fullscreen markdown editor (Feature 12). Edits a note (title, tags,
@@ -72,13 +85,13 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
           setTags((n.tags ?? []).join(', '))
           setHover(n.hover ?? '')
           setImage(n.image)
-          setBody(n.body)
+          setBody(asTextarea(n.body))
           setLoaded(true)
         })
         .catch(() => !cancelled && setLoaded(true))
     } else {
       getEntityBody(kind, id)
-        .then((b) => !cancelled && (setBody(b), setLoaded(true)))
+        .then((b) => !cancelled && (setBody(asTextarea(b)), setLoaded(true)))
         .catch(() => !cancelled && setLoaded(true))
     }
     return () => {
@@ -86,6 +99,31 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // A Zyx Plot link to a heading (#244): once loaded, put the caret on it. The
+  // preview follows the caret's block, so it scrolls there too. Matched the way
+  // Zyx Plot and Obsidian match a heading link (`A#B` is B under A).
+  useEffect(() => {
+    if (!loaded || !target.heading) return
+    const headings = markdownHeadings(body)
+    const i = findHeading(headings, target.heading)
+    if (i < 0) return
+    // `body` is already as the textarea holds it (asTextarea), so its offsets are the textarea's.
+    const at = headings[i].offset
+    setCaret(at)
+    setHead(at)
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (!el) return
+      // Selection first, then focus: the browser scrolls the textarea to its
+      // caret on focus, not on a selection set while it already has focus.
+      el.blur()
+      el.setSelectionRange(at, at)
+      el.focus()
+    })
+    // Only when the note first arrives, not on every keystroke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
 
   // Debounced auto-save. Skipped entirely when read-only: you can still type and
   // watch the preview, but firing a doomed save every second would just spam the
@@ -99,7 +137,7 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
         title: title.trim() || noteRef.current.title,
         tags: parseTags(tags),
         hover: hover.trim() || undefined,
-        body
+        body: bodyToSave(body, noteRef.current.body)
       })
     } else if (kind !== 'note') {
       await saveEntityBody(kind as EntityBodyKind, id, body)
@@ -134,7 +172,7 @@ export function EditorPage({ target }: { target: EditorTarget }): JSX.Element {
       title: title.trim() || noteRef.current.title,
       tags: parseTags(tags),
       hover: hover.trim() || undefined,
-      body
+      body: bodyToSave(body, noteRef.current.body)
     })
   }
 

@@ -264,6 +264,7 @@ takes the same route in the opposite direction.
 | `status` | Id of a card status (§8). Absent = no status. |
 | `hover` | Hover text: a short plain-text reminder shown when the mouse rests on the card (line breaks kept). Absent = none. A quick summary of the scene when present. |
 | `image` | Makes the card an **image card**: `assets/<file>`, a picture in the board's `assets/` folder (png, jpg, gif, webp, svg or avif), drawn on the card. Absent = an ordinary text card. Anything that is not an `assets/<file>` path is ignored. |
+| `color` | The card's background colour, set in Zyx Plot: `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `grey`, or a hex colour (`#1a237e`). Absent = the normal card. Any other value is kept and not shown. |
 | `tags` | Free tags, as a list. A single string (`tags: draft`) is read as one tag. |
 | `boards` | Board ids the note belongs to. |
 | `related` | Links to other notes **by filename** (`x.md`), with an optional comment. |
@@ -281,6 +282,12 @@ or a cut scene. Read it, but don't place it in the timeline.
 
 - `[[note-id]]` or `[[note-id|label]]` — wiki-link to another **note on the same
   board**, by filename stem.
+- `[[Project.zyxp#Board#Item#Heading|label]]` — a Zyx Plot link to a board, card,
+  chapter or character on **any board**, optionally to a heading in its note.
+  `Project.zyxp` is Zyx Plot's link file, named after the project folder. Every
+  part after the file is optional from the right. The item may start with
+  `card:`, `chapter:` or `character:`, and is matched by name (case ignored),
+  else by id.
 - `![caption](assets/map.png)` — an image in that board's `assets/` folder.
 - Otherwise ordinary Markdown (headings, lists, tables, footnotes).
 
@@ -322,7 +329,9 @@ Character note: who she is, her arc, voice, secrets…
 - Family fields (`family`, `gender`, `birthday`, `died`, `maidenName`, `father`,
   `mother`, `spouse`) feed the family tree. `father`/`mother`/`spouse` hold
   **character ids on the same board**. Dates are partial ISO strings:
-  `"1870"`, `"1870-03"`, `"1870-03-12"`. No `died` = alive.
+  `"1870"`, `"1870-03"`, `"1870-03-12"`, or a year with its era for stories set
+  long ago: `85000 BC`, `1875 AD`, `~` in front for approximate (`~78157 BC`).
+  No `died` = alive.
 - Any other frontmatter key is the author's custom field.
 - The body is the character's note. Empty, or only empty `## Notes` /
   `## Research` headings = no note.
