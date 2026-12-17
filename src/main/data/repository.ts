@@ -46,13 +46,6 @@ export interface Loaded<T> {
   path: string
 }
 
-/**
- * Default body for a freshly-created timeline file. Characters no longer get it
- * (issue #33): the Characters tab reads "has a body" as "a note was written",
- * and a seeded skeleton would make every character look written-up.
- */
-const ENTITY_BODY_TEMPLATE = '\n## Notes\n\n\n## Research\n\n'
-
 // ── Path helpers ─────────────────────────────────────────────────────────────
 
 const projectFile = (root: string): string => join(root, 'project.json')
@@ -274,7 +267,10 @@ export async function writeTimelineUnit(
   expectedMtimeMs?: number
 ): Promise<number> {
   const path = timelinePath(root, boardId, unit.id)
-  let body = ENTITY_BODY_TEMPLATE
+  // A new scene starts with no body (#246), like characters (#33), column groups
+  // and card notes, and as in Zyx Plot (#25). Files seeded with the old
+  // `## Notes` / `## Research` skeleton still read as "no note" (entityBody.ts).
+  let body = ''
   if (await exists(path)) body = parseFrontmatter((await readText(path)).text).body
   await fs.mkdir(timelineDir(root, boardId), { recursive: true })
   return writeTextGuarded(path, serializeFrontmatter(timelineUnitToFrontmatter(unit), body), expectedMtimeMs)
