@@ -381,12 +381,12 @@ export function CharacterForm({
             <label>Born</label>
             <input
               value={form.birthday}
-              placeholder="1984, 1984-06 or 1984-06-12"
+              placeholder="1984, 1984-06-12 or 85000 BC"
               onChange={(e) => set("birthday", e.target.value)}
             />
           </div>
           {dateInvalid(form.birthday) && (
-            <p className="small error">Use YYYY, YYYY-MM or YYYY-MM-DD.</p>
+            <p className="small error">Use YYYY, YYYY-MM, YYYY-MM-DD or a year with its era, like 85000 BC.</p>
           )}
 
           <div className="form-row">
@@ -398,7 +398,7 @@ export function CharacterForm({
             />
           </div>
           {dateInvalid(form.died) && (
-            <p className="small error">Use YYYY, YYYY-MM or YYYY-MM-DD.</p>
+            <p className="small error">Use YYYY, YYYY-MM, YYYY-MM-DD or a year with its era, like 85000 BC.</p>
           )}
 
           <div className="form-row">

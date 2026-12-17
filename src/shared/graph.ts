@@ -1,4 +1,5 @@
 import type { Character, Problem, Union } from './types'
+import { compareDates } from './dates'
 
 /**
  * Pure graph construction: a flat list of characters becomes the people-and-unions
@@ -41,7 +42,8 @@ export function unionKey(fatherId?: string, motherId?: string): string {
 export function birthOrder(a: Character, b: Character): number {
   const ab = a.birthday ?? ''
   const bb = b.birthday ?? ''
-  if (ab && bb && ab !== bb) return ab < bb ? -1 : 1
+  // By year first, so `85000 BC` comes before `1984` (#247).
+  if (ab && bb && ab !== bb) return compareDates(ab, bb)
   if (ab && !bb) return -1
   if (!ab && bb) return 1
   return a.name.localeCompare(b.name)

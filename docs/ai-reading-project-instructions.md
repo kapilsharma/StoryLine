@@ -322,7 +322,9 @@ Character note: who she is, her arc, voice, secrets…
 - Family fields (`family`, `gender`, `birthday`, `died`, `maidenName`, `father`,
   `mother`, `spouse`) feed the family tree. `father`/`mother`/`spouse` hold
   **character ids on the same board**. Dates are partial ISO strings:
-  `"1870"`, `"1870-03"`, `"1870-03-12"`. No `died` = alive.
+  `"1870"`, `"1870-03"`, `"1870-03-12"`, or a year with its era for stories set
+  long ago: `85000 BC`, `1875 AD`, `~` in front for approximate (`~78157 BC`).
+  No `died` = alive.
 - Any other frontmatter key is the author's custom field.
 - The body is the character's note. Empty, or only empty `## Notes` /
   `## Research` headings = no note.
