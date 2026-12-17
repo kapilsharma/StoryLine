@@ -7,6 +7,7 @@ import {
 } from '@shared/types'
 import type { BoardData } from '@shared/ipc'
 import { cardStatuses, findCardStatus } from '@shared/cardStatus'
+import { cardColors } from '@shared/cardColor'
 import { cardImageActions, cardMenuGroups, type CardMenuPatch } from '@shared/cardMenu'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import type { CardImageTitle } from '@shared/config'
@@ -237,6 +238,13 @@ interface BoardCardProps {
   statusLabel?: string
   /** % complete, 0–100 (#165); undefined = not tracked, no bar. */
   progress?: number
+  /**
+   * The card's own background (#245): from the note's `color:`, as Zyx Plot
+   * draws it. Plain strings rather than an object, so the memo holds.
+   */
+  cardBg?: string
+  /** The text colour on `cardBg` (a hex colour); undefined keeps the normal text. */
+  cardText?: string
   noteId?: string
   title: string
   hasBody: boolean
@@ -275,6 +283,8 @@ const BoardCard = memo(function BoardCard({
   statusIcon,
   statusLabel,
   progress,
+  cardBg,
+  cardText,
   noteId,
   title,
   hasBody,
@@ -341,6 +351,11 @@ const BoardCard = memo(function BoardCard({
         ['--card-border' as string]: pc.colour,
         // Drawn by CSS (::after) so the bar adds no element to the board (#165).
         ...(progress !== undefined ? { ['--pct' as string]: `${progress}%` } : {}),
+        // The card's colour (#245). Both backgrounds, so an expanded card keeps it,
+        // and a masked card's stripes (drawn with --card-bg) take it too. The
+        // outline stays the row's colour.
+        ...(cardBg ? { ['--card-bg' as string]: cardBg, ['--card-bg-expanded' as string]: cardBg } : {}),
+        ...(cardText ? { color: cardText } : {}),
         // Stacked rows lay their cards out from the top so the levels line up; a
         // lone card keeps centring (#66).
         ...(lineDepth > 1
@@ -415,6 +430,8 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     readOnly
   } = useStore()
   const statuses = snapshot ? cardStatuses(snapshot.project) : []
+  // Card colours (#245) are fixed shades per theme, as the app has no theme variables for them.
+  const theme = config?.settings.theme ?? 'light'
   const ask = usePrompt()
   const board = data.board
   const characters = data.characters
@@ -1011,6 +1028,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     const masked = revising && !isRevealed(pc.card.id)
     const status = findCardStatus(statuses, note?.status)
     const image = note?.image ? resolveAsset(board.id, note.image) : undefined
+    const colors = cardColors(note?.color, theme)
     return (
       <BoardCard
         // A lone card can show in more than one collapsed run (#161).
@@ -1031,6 +1049,8 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
         statusLabel={status?.label}
         // Hidden with the title in revision mode, like the status icon.
         progress={masked ? undefined : note?.progress}
+        cardBg={colors?.background}
+        cardText={colors?.text ?? undefined}
         noteId={note?.id}
         title={note?.title ?? '(missing note)'}
         hasBody={!!note?.hasBody}

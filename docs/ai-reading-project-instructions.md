@@ -264,6 +264,7 @@ takes the same route in the opposite direction.
 | `status` | Id of a card status (§8). Absent = no status. |
 | `hover` | Hover text: a short plain-text reminder shown when the mouse rests on the card (line breaks kept). Absent = none. A quick summary of the scene when present. |
 | `image` | Makes the card an **image card**: `assets/<file>`, a picture in the board's `assets/` folder (png, jpg, gif, webp, svg or avif), drawn on the card. Absent = an ordinary text card. Anything that is not an `assets/<file>` path is ignored. |
+| `color` | The card's background colour, set in Zyx Plot: `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `grey`, or a hex colour (`#1a237e`). Absent = the normal card. Any other value is kept and not shown. |
 | `tags` | Free tags, as a list. A single string (`tags: draft`) is read as one tag. |
 | `boards` | Board ids the note belongs to. |
 | `related` | Links to other notes **by filename** (`x.md`), with an optional comment. |
