@@ -4,6 +4,7 @@ import type { Board, Character, ColumnGroup, Note, Project, TimelineUnit, View }
 import { normalizeRowHeaderWidth } from '@shared/types'
 import { isEmptyEntityBody, normalizeEntityBody } from '@shared/entityBody'
 import { normalizeCardStatuses } from '@shared/cardStatus'
+import { normalizeProgress } from '@shared/cardProgress'
 import { manuscriptLevel } from '@shared/manuscript'
 import {
   ASSETS_DIR,
@@ -463,6 +464,9 @@ export async function listBoardIds(root: string): Promise<string[]> {
   return withBoard.filter((d): d is string => d !== null).sort()
 }
 
+/** A board's % complete (Zyx Plot #63, #248), as a key to spread in: none when it isn't set. */
+const withBoardProgress = (p: number | undefined): { progress?: number } => (p === undefined ? {} : { progress: p })
+
 /** Backfill fields added in later versions so older board files stay valid. */
 function normalizeBoard(raw: Partial<Board> & { id: string; name: string }): Board {
   return {
@@ -470,6 +474,9 @@ function normalizeBoard(raw: Partial<Board> & { id: string; name: string }): Boa
     name: raw.name,
     // Only a non-empty string; kept right after `name`, where Zyx Plot writes it (#242).
     ...(typeof raw.description === 'string' && raw.description.trim() ? { description: raw.description } : {}),
+    // Set by hand in Zyx Plot (#248); read leniently like a card's, and absent when
+    // it isn't a %, so a board without one is written back exactly as before.
+    ...withBoardProgress(normalizeProgress(raw.progress)),
     cards: raw.cards ?? [],
     hiddenRows: raw.hiddenRows ?? [],
     hiddenCols: raw.hiddenCols ?? [],

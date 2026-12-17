@@ -287,6 +287,12 @@ export interface Board {
    * Optional: absent means none, and Zyx Plot never writes an empty one.
    */
   description?: string
+  /**
+   * How far along the board is, 0–100 (Zyx Plot #63, #248), set by hand in Zyx
+   * Plot. StoryLine only keeps it: not shown, here or on the published site.
+   * Absent = not tracked.
+   */
+  progress?: number
   cards: Card[]
   hiddenRows: string[]
   hiddenCols: string[]
