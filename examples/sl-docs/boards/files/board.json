@@ -131,21 +131,21 @@
     {
       "id": "card-2f8a13a9",
       "noteUid": "n_1925e1a4",
-      "rowId": "notes",
+      "rowId": "notes-2",
       "colStart": "what",
       "colEnd": "what"
     },
     {
       "id": "card-d11e412d",
       "noteUid": "n_8275295c",
-      "rowId": "notes",
+      "rowId": "notes-2",
       "colStart": "edit",
       "colEnd": "edit"
     },
     {
       "id": "card-c567df7a",
       "noteUid": "n_b0fb8abb",
-      "rowId": "notes",
+      "rowId": "notes-2",
       "colStart": "breaks",
       "colEnd": "breaks"
     },
@@ -173,21 +173,21 @@
     {
       "id": "card-a2fadef8",
       "noteUid": "n_acbb4f80",
-      "rowId": "assets",
+      "rowId": "assets-2",
       "colStart": "what",
       "colEnd": "what"
     },
     {
       "id": "card-59dc4f4c",
       "noteUid": "n_b6a9745c",
-      "rowId": "assets",
+      "rowId": "assets-2",
       "colStart": "edit",
       "colEnd": "edit"
     },
     {
       "id": "card-6c8ce63e",
       "noteUid": "n_e2c29036",
-      "rowId": "assets",
+      "rowId": "assets-2",
       "colStart": "breaks",
       "colEnd": "breaks"
     },
@@ -270,9 +270,9 @@
     "board-json",
     "characters",
     "timeline",
-    "notes",
+    "notes-2",
     "views",
-    "assets",
+    "assets-2",
     "frontmatter",
     "ids"
   ],
@@ -283,9 +283,9 @@
     "board-json",
     "characters",
     "timeline",
-    "notes",
+    "notes-2",
     "views",
-    "assets",
+    "assets-2",
     "frontmatter",
     "ids"
   ],
@@ -302,5 +302,18 @@
   "collapsedRowGroups": [],
   "collapsedColGroups": [],
   "zoom": 1,
-  "views": []
+  "views": [],
+  "rowGroups": {
+    "assets-2": "Board level",
+    "backups": "Project level",
+    "board-json": "Board level",
+    "characters": "Board level",
+    "frontmatter": "Conventions",
+    "ids": "Conventions",
+    "notes-2": "Board level",
+    "project-json": "Project level",
+    "schema": "Project level",
+    "timeline": "Board level",
+    "views": "Board level"
+  }
 }

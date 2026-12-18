@@ -44,7 +44,7 @@ describe('asset URLs (#61)', () => {
 
   it('uses a plain relative path in a published export', async () => {
     const el = await renderPreview('![d](assets/x.png)', { readOnly: true })
-    await waitFor(() => expect(el.querySelector('img')?.getAttribute('src')).toBe('assets/adm/x.png'))
+    await waitFor(() => expect(el.querySelector('img')?.getAttribute('src')).toBe('assets/x.png'))
   })
 
   it('leaves a remote image alone', async () => {

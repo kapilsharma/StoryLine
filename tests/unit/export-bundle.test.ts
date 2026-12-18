@@ -6,8 +6,14 @@ import { tmpdir } from 'os'
 import { entityBodyKey, EXPORT_FORMAT_VERSION } from '@shared/export'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import { createProject } from '@main/projectService'
-import { applyThemeToHtml, buildExportBundle, UnknownBoardError } from '@main/data/exportBundle'
-import { defaultView, type View } from '@shared/types'
+import {
+  applyThemeToHtml,
+  buildExportBundle,
+  copyExportAssets,
+  publishedCharacters,
+  UnknownBoardError
+} from '@main/data/exportBundle'
+import { defaultView, type Board, type Character, type View } from '@shared/types'
 import {
   ensureBoardDirs,
   readBoard,
@@ -32,34 +38,6 @@ let root: string
 const PNG_B64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
-/**
- * The exporter's asset copy, mirrored here.
- *
- * `scripts/export-static.mts` is a CLI entry point rather than a module, so the
- * logic is restated rather than imported. It is six lines and the tests above it
- * pin the *contract* — that the output path matches `staticAssetResolver` — so a
- * change to one without the other still fails.
- */
-async function copyAssetsForTest(projectRoot: string, outDir: string, boardIds: string[]): Promise<number> {
-  let copied = 0
-  for (const boardId of boardIds) {
-    const from = join(projectRoot, 'boards', boardId, ASSETS_DIR)
-    let names: string[]
-    try {
-      names = await fs.readdir(from)
-    } catch {
-      continue
-    }
-    const to = join(outDir, ASSETS_DIR, boardId)
-    await fs.mkdir(to, { recursive: true })
-    for (const name of names.filter((n) => !n.startsWith('.'))) {
-      await fs.cp(join(from, name), join(to, name), { recursive: true })
-      copied++
-    }
-  }
-  return copied
-}
-
 beforeEach(async () => {
   base = await fs.mkdtemp(join(tmpdir(), 'zn-story-line-export-'))
   root = join(base, 'my-novel')
@@ -74,7 +52,7 @@ const options = { appVersion: '9.9.9', generatedAt: '2026-08-10T00:00:00.000Z' }
 
 /** Populate the scaffolded `main` board with one of each entity. */
 async function seedMain(): Promise<void> {
-  await writeCharacter(root, 'main', {
+  await writeCharacter(root, {
     id: 'aeri',
     type: 'character',
     name: 'Aeri',
@@ -89,7 +67,22 @@ async function seedMain(): Promise<void> {
   })
   await writeEntityBody(root, 'main', 'character', 'aeri', '\n## Notes\n\nQuiet, precise.\n')
   await writeEntityBody(root, 'main', 'timeline', 'ch1', '\n## Notes\n\nOpens on the observatory.\n')
+  await setMembers('main', ['aeri'])
 }
+
+/** Which of the project's characters are rows on a board (schema 5, Zyx Plot #83). */
+async function setMembers(boardId: string, members: string[]): Promise<void> {
+  const { value: board, mtimeMs } = await readBoard(root, boardId)
+  await writeBoard(root, { ...board, members }, mtimeMs)
+}
+
+const person = (id: string, extra: Partial<Character> = {}): Character => ({
+  id,
+  type: 'character',
+  name: id,
+  colour: '#888888',
+  ...extra
+})
 
 /** Add a second board so board selection can be exercised. */
 async function addBoard(id: string, name: string): Promise<void> {
@@ -114,11 +107,11 @@ async function addBoard(id: string, name: string): Promise<void> {
   await writeProject(root, { ...project, boards: [...project.boards, id] }, mtimeMs)
 }
 
-/** Give a board a family tree, listed in its view order. */
-async function addView(boardId: string, id: string, patch: Partial<View> = {}): Promise<void> {
-  await writeView(root, boardId, { ...defaultView(id, id), ...patch })
-  const { value: board, mtimeMs } = await readBoard(root, boardId)
-  await writeBoard(root, { ...board, views: [...board.views, id] }, mtimeMs)
+/** Give the project a family tree, listed in its tab order (the project's since schema 5, Zyx Plot #86). */
+async function addView(id: string, patch: Partial<View> = {}): Promise<void> {
+  await writeView(root, { ...defaultView(id, id), ...patch })
+  const { value: project, mtimeMs } = await readProject(root)
+  await writeProject(root, { ...project, views: [...(project.views ?? []), id] }, mtimeMs)
 }
 
 describe('buildExportBundle', () => {
@@ -169,42 +162,82 @@ describe('buildExportBundle', () => {
     expect((await buildExportBundle(root, options)).boards[0].colGroups).toEqual([])
   })
 
-  it('carries each board’s family trees, in the board’s own view order', async () => {
+  it('carries the project’s family trees once, in the project’s view order (StoryLine#253)', async () => {
     await seedMain()
-    await addView('main', 'ashvale-side', { root: 'aeri', parentDepth: 2 })
-    await addView('main', 'everyone')
+    await addView('ashvale-side', { root: 'aeri', parentDepth: 2 })
+    await addView('everyone')
 
     const bundle = await buildExportBundle(root, options)
-    expect(bundle.boards[0].views.map((v) => v.id)).toEqual(['ashvale-side', 'everyone'])
-    expect(bundle.boards[0].views[0].root).toBe('aeri')
-    expect(bundle.boards[0].views[0].parentDepth).toBe(2)
+    expect(bundle.views.map((v) => v.id)).toEqual(['ashvale-side', 'everyone'])
+    expect(bundle.views[0].root).toBe('aeri')
+    expect(bundle.views[0].parentDepth).toBe(2)
+    expect(bundle.boards[0]).not.toHaveProperty('views')
+  })
+
+  it('writes each character and its note once, however many boards it is on (StoryLine#253)', async () => {
+    await seedMain()
+    await addBoard('arcs', 'Character Arcs')
+    await setMembers('arcs', ['aeri'])
+
+    const bundle = await buildExportBundle(root, options)
+    expect(bundle.characters.map((c) => c.id)).toEqual(['aeri'])
+    expect(Object.keys(bundle.entityBodies).filter((k) => k.includes('character'))).toEqual([
+      entityBodyKey('', 'character', 'aeri')
+    ])
+    for (const bd of bundle.boards) expect(bd).not.toHaveProperty('characters')
+    expect(JSON.stringify(bundle).match(/Quiet, precise\./g)).toHaveLength(1)
+  })
+
+  it('keeps a board’s groups on the board, not on the character', async () => {
+    await seedMain()
+    const { value: board, mtimeMs } = await readBoard(root, 'main')
+    await writeBoard(root, { ...board, rowGroups: { aeri: 'Crew' } }, mtimeMs)
+
+    const bundle = await buildExportBundle(root, options)
+    expect(bundle.characters[0].group).toBeUndefined()
+    expect(bundle.boards[0].board.rowGroups).toEqual({ aeri: 'Crew' })
+    const site = await snapshotOf(createStaticApi(bundle).openProject(STATIC_ROOT))
+    expect(site.boards[0].characters.find((c) => c.id === 'aeri')?.group).toBe('Crew')
   })
 
   it('carries the family palette and the graph’s problems', async () => {
     await seedMain()
     // A parent with no file behind it — the tree draws a ghost and reports it.
-    await writeCharacter(root, 'main', {
+    await writeCharacter(root, {
       id: 'orphan',
       type: 'character',
       name: 'Orphan',
       colour: '#888888',
       father: 'missing-dad'
     })
+    await setMembers('main', ['aeri', 'orphan'])
     const { value: project, mtimeMs } = await readProject(root)
     await writeProject(root, { ...project, families: { Aeri: '#22c55e' } }, mtimeMs)
 
     const bundle = await buildExportBundle(root, options)
     expect(bundle.project.families).toEqual({ Aeri: '#22c55e' })
-    expect(bundle.boards[0].problems.map((p) => p.kind)).toContain('dangling')
+    expect(bundle.problems.map((p) => p.kind)).toContain('dangling')
   })
 
-  it('exports only the selected boards’ trees', async () => {
+  // Schema 5 (Zyx Plot #86): trees are the project's, so they are published whole.
+  it('exports all the project’s trees, whichever boards are selected', async () => {
     await addBoard('arcs', 'Character Arcs')
-    await addView('main', 'main-tree')
-    await addView('arcs', 'arcs-tree')
+    await addView('main-tree')
+    await addView('arcs-tree')
 
     const bundle = await buildExportBundle(root, { ...options, boards: ['arcs'] })
-    expect(bundle.boards.map((bd) => bd.views.map((v) => v.id))).toEqual([['arcs-tree']])
+    expect(bundle.views.map((v) => v.id)).toEqual(['main-tree', 'arcs-tree'])
+  })
+
+  it('leaves out characters only on a board that is not published', async () => {
+    await seedMain()
+    await addBoard('arcs', 'Character Arcs')
+    await writeCharacter(root, person('spoiler'))
+    await setMembers('arcs', ['spoiler'])
+
+    const bundle = await buildExportBundle(root, { ...options, boards: ['main'] })
+    expect(bundle.characters.map((c) => c.id)).toEqual(['aeri'])
+    expect(JSON.stringify(bundle)).not.toContain('spoiler')
   })
 
   it('exports every board when no selection is given', async () => {
@@ -248,6 +281,37 @@ describe('buildExportBundle', () => {
   })
 })
 
+describe('publishedCharacters (StoryLine#253)', () => {
+  const board = (id: string, members: string[] | null): Board =>
+    ({ id, name: id, cards: [], members }) as unknown as Board
+  const tree = (id: string, members: string[]): View => ({ ...defaultView(id, id), members })
+
+  it('keeps the rows of the published boards and everyone a tree draws', () => {
+    const pool = [person('a'), person('b'), person('c'), person('d')]
+    const out = publishedCharacters(pool, [tree('t', ['c'])], [board('main', ['a'])])
+    expect(out.map((c) => c.id)).toEqual(['a', 'c'])
+  })
+
+  it('keeps everyone for a board written before membership (members: null)', () => {
+    const pool = [person('a'), person('b')]
+    expect(publishedCharacters(pool, [], [board('main', null)]).map((c) => c.id)).toEqual(['a', 'b'])
+  })
+
+  it('drops relations to someone left out, so the site draws no "missing person" for them', () => {
+    const pool = [
+      person('kid', { father: 'dad', mother: 'mum', spouse: ['ex', 'wife'] }),
+      person('dad'),
+      person('ex'),
+      person('wife')
+    ]
+    const [kid] = publishedCharacters(pool, [], [board('main', ['kid', 'wife'])])
+    expect(kid.father).toBeUndefined()
+    // Not in the project at all: kept, as the app shows it.
+    expect(kid.mother).toBe('mum')
+    expect(kid.spouse).toEqual(['wife'])
+  })
+})
+
 describe('theme', () => {
   it('bakes the requested theme into the bundle settings', async () => {
     const dark = await buildExportBundle(root, {
@@ -284,46 +348,57 @@ describe('applyThemeToHtml', () => {
 /**
  * Assets in a published export (Issue #61).
  *
- * The exporter copies each board's `assets/` folder to `<out>/assets/<boardId>/`
- * — the exact layout `staticAssetResolver` builds URLs for. If the two ever
+ * The exporter copies the project's `assets/` folder (one for every board since
+ * schema 5, Zyx Plot #87) to `<out>/assets/` — the exact layout
+ * `staticAssetResolver` builds URLs for (StoryLine#253). If the two ever
  * disagree, every image on a published site breaks, and nothing else would
  * catch it: the bundle itself carries no assets.
  */
 describe('static export assets (#61)', () => {
-  it('the resolver and the on-disk layout agree', async () => {
+  it('the resolver and the on-disk layout agree, for every board', async () => {
+    await ensureBoardDirs(root, 'second')
     await writeAsset(root, 'main', { name: 'diagram.png', data: PNG_B64 })
 
     // What the renderer will ask for…
     const url = staticAssetResolver('main', 'assets/diagram.png')
-    expect(url).toBe('assets/main/diagram.png')
+    expect(url).toBe('assets/diagram.png')
+    expect(staticAssetResolver('second', 'assets/diagram.png')).toBe(url)
 
     // …and what the exporter must therefore produce.
     const out = join(base, 'site')
-    await copyAssetsForTest(root, out, ['main'])
+    await copyExportAssets(root, out)
     await expect(fs.access(join(out, url))).resolves.toBeUndefined()
   })
 
-  it('keeps each board’s assets in its own folder', async () => {
+  it('copies the project’s assets once, not once per board', async () => {
     await ensureBoardDirs(root, 'second')
     await writeAsset(root, 'main', { name: 'a.png', data: PNG_B64 })
     await writeAsset(root, 'second', { name: 'b.png', data: PNG_B64 })
 
     const out = join(base, 'site')
-    expect(await copyAssetsForTest(root, out, ['main', 'second'])).toBe(2)
-    await expect(fs.access(join(out, 'assets/main/a.png'))).resolves.toBeUndefined()
-    await expect(fs.access(join(out, 'assets/second/b.png'))).resolves.toBeUndefined()
+    expect(await copyExportAssets(root, out)).toBe(2)
+    expect((await fs.readdir(join(out, ASSETS_DIR))).sort()).toEqual(['a.png', 'b.png'])
   })
 
-  it('copies nothing for a board with no assets, without failing', async () => {
+  it('copies nothing for a project with no assets, without failing', async () => {
     const out = join(base, 'site')
-    expect(await copyAssetsForTest(root, out, ['main'])).toBe(0)
+    expect(await copyExportAssets(root, out)).toBe(0)
   })
 
   it('skips dotfiles', async () => {
     await writeAsset(root, 'main', { name: 'a.png', data: PNG_B64 })
-    await fs.writeFile(join(root, 'boards', 'main', 'assets', '.DS_Store'), 'x')
+    await fs.writeFile(join(root, 'assets', '.DS_Store'), 'x')
     const out = join(base, 'site')
-    expect(await copyAssetsForTest(root, out, ['main'])).toBe(1)
+    expect(await copyExportAssets(root, out)).toBe(1)
+  })
+
+  it('refuses to overwrite a file of the site’s own shell', async () => {
+    await writeAsset(root, 'main', { name: 'a.png', data: PNG_B64 })
+    const out = join(base, 'site')
+    await fs.mkdir(join(out, ASSETS_DIR), { recursive: true })
+    await fs.writeFile(join(out, ASSETS_DIR, 'a.png'), 'shell')
+    await expect(copyExportAssets(root, out)).rejects.toThrow(/same name as a file of the site/)
+    expect(await fs.readFile(join(out, ASSETS_DIR, 'a.png'), 'utf8')).toBe('shell')
   })
 })
 

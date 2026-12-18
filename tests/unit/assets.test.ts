@@ -53,12 +53,13 @@ describe('resolvers', () => {
     expect(desktopAssetResolver('adm', 'assets/x.png')).toBe(`${ASSET_SCHEME}://adm/x.png`)
   })
 
-  it('static rewrites to a relative per-board folder', () => {
-    expect(staticAssetResolver('adm', 'assets/x.png')).toBe(`${ASSETS_DIR}/adm/x.png`)
+  it('static rewrites to the one relative assets folder, whatever the board', () => {
+    expect(staticAssetResolver('adm', 'assets/x.png')).toBe(`${ASSETS_DIR}/x.png`)
+    expect(staticAssetResolver('other', 'assets/x.png')).toBe(`${ASSETS_DIR}/x.png`)
   })
 
   it('encodes a filename with a space', () => {
-    expect(staticAssetResolver('adm', 'assets/my file.png')).toBe(`${ASSETS_DIR}/adm/my%20file.png`)
+    expect(staticAssetResolver('adm', 'assets/my file.png')).toBe(`${ASSETS_DIR}/my%20file.png`)
   })
 
   it('leaves a non-asset src untouched', () => {

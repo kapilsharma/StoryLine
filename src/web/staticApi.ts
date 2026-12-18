@@ -9,9 +9,12 @@ import type {
   SnapshotReply,
   StaticExportResult
 } from '@shared/ipc'
-import type { Note } from '@shared/types'
+import type { Board, Character, Note } from '@shared/types'
 import type { AssetRef } from '@shared/assets'
 import { searchEntries } from '@shared/search'
+import { boardCast } from '@shared/pool'
+import { buildGraph } from '@shared/graph'
+import { viewMembers } from '@shared/selection'
 
 /**
  * The `AppApi` implementation for a static export — the browser-side counterpart
@@ -65,6 +68,20 @@ export function readBundle(source: unknown = window): ExportBundle {
 }
 
 export function createStaticApi(bundle: ExportBundle): AppApi {
+  // Schema 5 (Zyx Plot #83, #86): the characters and family trees are the
+  // project's, carried once in the bundle (StoryLine#253).
+  const pool = bundle.characters
+  let views = bundle.views
+
+  // A board's cast on the site: its rows, plus everyone the trees draw, since
+  // the trees are every board's. Each with this board's group (`rowGroups`).
+  const graph = buildGraph(pool.filter((c) => c.rowKind !== 'plot'))
+  const onTree = new Set(views.flatMap((v) => [...viewMembers(graph, v)]))
+  const castOf = (board: Board): Character[] => {
+    const rows = new Set(board.members ?? pool.map((c) => c.id))
+    return boardCast(pool.filter((c) => rows.has(c.id) || onTree.has(c.id)), board)
+  }
+
   // Mirror the desktop contract: snapshot notes are metadata-only, with bodies
   // served on demand by getNote. Keeps every consumer on the same code path as
   // the real app instead of quietly relying on eagerly-loaded bodies.
@@ -72,11 +89,11 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     ...bd,
     board: { ...bd.board },
     notes: bd.notes.map((n) => ({ ...n, body: '' })),
-    // Bundles written before v0.6.0 carry no trees; default rather than crash.
-    views: bd.views ?? [],
+    characters: castOf(bd.board),
+    views,
     // Bundles written before v4 carry no column groups; a flat board is correct.
     colGroups: bd.colGroups ?? [],
-    problems: bd.problems ?? []
+    problems: bundle.problems
   }))
   let settings: AppSettings = bundle.settings
 
@@ -86,6 +103,8 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
   const snapshot = (): ProjectSnapshot => ({
     root: STATIC_ROOT,
     project: bundle.project,
+    characters: pool,
+    views,
     boards,
     ...(bundle.projectFolder ? { folder: bundle.projectFolder } : {})
   })
@@ -122,6 +141,7 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     saveCharacter: () => denied<SnapshotReply>(),
     addCharacters: () => denied<SnapshotReply>(),
     deleteCharacter: () => denied<SnapshotReply>(),
+    mergeCharacters: () => denied<SnapshotReply>(),
     renameCharacter: () => denied<SnapshotReply>(),
     setChildren: () => denied<SnapshotReply>(),
     saveTimelineUnit: () => denied<SnapshotReply>(),
@@ -155,32 +175,39 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     // matcher the desktop app uses (Issues #59, #60).
     searchNotes: async (_root, query, scope) =>
       searchEntries(
-        bundle.boards.flatMap((bd) => [
-          ...bd.notes.map((n) => ({
-            boardId: bd.board.id,
-            kind: 'note' as const,
-            id: n.id,
-            title: n.title,
-            tags: n.tags ?? [],
-            body: n.body ?? ''
-          })),
-          ...bd.characters.map((c) => ({
-            boardId: bd.board.id,
+        [
+          // Each character once (StoryLine#253), under the first board it is a
+          // row on, so a hit still opens somewhere — as the desktop index does.
+          ...pool.map((c) => ({
+            boardId:
+              bundle.boards.find((bd) => bd.board.members?.includes(c.id) ?? true)?.board.id ??
+              bundle.boards[0]?.board.id ??
+              '',
             kind: 'character' as const,
             id: c.id,
             title: c.name,
             tags: c.tags ?? [],
-            body: bundle.entityBodies[entityBodyKey(bd.board.id, 'character', c.id)] ?? ''
+            body: bundle.entityBodies[entityBodyKey('', 'character', c.id)] ?? ''
           })),
-          ...bd.timeline.map((t) => ({
-            boardId: bd.board.id,
-            kind: 'timeline' as const,
-            id: t.id,
-            title: t.label,
-            tags: t.tags ?? [],
-            body: bundle.entityBodies[entityBodyKey(bd.board.id, 'timeline', t.id)] ?? ''
-          }))
-        ]),
+          ...bundle.boards.flatMap((bd) => [
+            ...bd.notes.map((n) => ({
+              boardId: bd.board.id,
+              kind: 'note' as const,
+              id: n.id,
+              title: n.title,
+              tags: n.tags ?? [],
+              body: n.body ?? ''
+            })),
+            ...bd.timeline.map((t) => ({
+              boardId: bd.board.id,
+              kind: 'timeline' as const,
+              id: t.id,
+              title: t.label,
+              tags: t.tags ?? [],
+              body: bundle.entityBodies[entityBodyKey(bd.board.id, 'timeline', t.id)] ?? ''
+            }))
+          ])
+        ],
         query,
         scope
       ),
@@ -200,12 +227,10 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
       return whole()
     },
 
-    saveView: async (_root, boardId, view) => {
-      boards = boards.map((bd) =>
-        bd.board.id === boardId
-          ? { ...bd, views: bd.views.map((v) => (v.id === view.id ? view : v)) }
-          : bd
-      )
+    // A tree is the project's (Zyx Plot #86): every board sees the change.
+    saveView: async (_root, _boardId, view) => {
+      views = views.map((v) => (v.id === view.id ? view : v))
+      boards = boards.map((bd) => ({ ...bd, views }))
       return whole()
     },
 

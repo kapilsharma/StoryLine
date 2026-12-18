@@ -170,7 +170,7 @@ test('side panel: Image is chosen and the picture sits left of tags and hover te
 
 test('side panel: reuses a picture already on the board without copying it again', async () => {
   // The Map is still open in the panel from the test above.
-  const assets = join(projectDir, 'boards', 'main', 'assets')
+  const assets = join(projectDir, 'assets') // the project's since schema 5 (Zyx Plot #87)
   const before = (await fs.readdir(assets)).sort()
   await window.getByRole('button', { name: 'Change image' }).click()
   const chooser = window.getByRole('group', { name: 'Choose an image' })

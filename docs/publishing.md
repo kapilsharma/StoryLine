@@ -57,13 +57,19 @@ and clears stale asset files rather than piling up new ones.
 dist-site/
   index.html                  # the app shell
   assets/index-<hash>.js      # app + styles in one file
+  assets/<your images>        # the project's assets/ folder, once for every board
   snapshot.js                 # your story data
   .zn-story-line-export       # marker: what was exported, when (safe to delete)
 ```
 
-Included: the selected boards, their characters, timeline units, cards, and every
-note **with its full body** — plus the character/timeline/column-group markdown bodies the
-editor shows, and each board's **family trees** with the family colour palette.
+Included: the selected boards, their timeline units, cards, and every note **with
+its full body** — plus the character/timeline/column-group markdown bodies the editor
+shows, and the project's **family trees** with the family colour palette.
+
+Characters are the project's (schema 5), so each is published once: every row of a
+selected board, and everyone a family tree draws. A character only on a board you
+leave out is not published, nor is one on no board and no tree. The Family tab shows
+the project's trees, with no board picker.
 
 Visitors can pan, zoom, fit and re-filter a published tree, and even re-arrange it
 — that is how you read one, and it resets on reload. What they cannot do is create,

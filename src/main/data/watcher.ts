@@ -6,16 +6,22 @@ import { claimOwnWrite } from './ownWrites'
 
 /**
  * Map a changed file path (relative to root) to an entity change, if any.
- * Layout since v0.2.0 is per-board:
+ * Layout since schema 5 (Zyx Plot #66):
  *   project.json
+ *   characters/<file>.md                   ← the project's pool of rows
+ *   views/<file>.json                      ← family trees
  *   boards/<id>/board.json
- *   boards/<id>/{characters,timeline,colgroups,notes}/<file>.md
- *   boards/<id>/views/<file>.json          ← family trees (v0.6.0)
+ *   boards/<id>/{timeline,colgroups,notes}/<file>.md
  */
 export function classify(rel: string, type: ChangeType): ProjectChange | null {
   if (rel === 'project.json') return { kind: 'project', id: 'project', type }
 
   const parts = rel.split(sep)
+  if (parts.length === 2) {
+    const [sub, file] = parts
+    if (sub === 'characters' && file.endsWith('.md')) return { kind: 'character', id: basename(file, '.md'), type }
+    if (sub === 'views' && file.endsWith('.json')) return { kind: 'view', id: basename(file, '.json'), type }
+  }
   // Everything else lives under boards/<boardId>/…
   if (parts[0] !== 'boards' || parts.length < 3) return null
   const boardId = parts[1]
@@ -31,14 +37,15 @@ export function classify(rel: string, type: ChangeType): ProjectChange | null {
     const sub = parts[2]
     const file = parts[3]
     const stem = (ext: string): string => basename(file, ext)
-    if (sub === 'characters' && file.endsWith('.md')) return { kind: 'character', id: stem('.md'), boardId, type }
     if (sub === 'timeline' && file.endsWith('.md')) return { kind: 'timeline', id: stem('.md'), boardId, type }
     if (sub === 'colgroups' && file.endsWith('.md')) return { kind: 'colgroup', id: stem('.md'), boardId, type }
     if (sub === 'notes' && file.endsWith('.md')) return { kind: 'note', id: stem('.md'), boardId, type }
-    if (sub === 'views' && file.endsWith('.json')) return { kind: 'view', id: stem('.json'), boardId, type }
   }
   return null
 }
+
+/** Project-level folders of entities (schema 5). */
+const PROJECT_FOLDERS = new Set(['characters', 'views'])
 
 /** How long a path must be quiet before it is reported: the write has settled. */
 const SETTLE_MS = 200
@@ -54,7 +61,9 @@ const hidden = (rel: string): boolean => rel.split(sep).some((seg) => seg.starts
  * `planReload` turns that into a full reload, which reads the board afresh if
  * it is in fact still there. Returns the board id, or null.
  */
-function folderBoard(rel: string): string | null {
+export function folderBoard(rel: string): string | null {
+  // The pool or the trees folder as a whole (schema 5): any board may be affected.
+  if (PROJECT_FOLDERS.has(rel)) return '*'
   const parts = rel.split(sep)
   return parts[0] === 'boards' && (parts.length === 2 || parts.length === 3) && !parts[1].startsWith('.')
     ? parts[1]

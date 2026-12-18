@@ -109,7 +109,7 @@ test('edits the note in place and writes it to the character file', async () => 
   await expect(window.locator('.note-panel')).toContainText(`${NOTE} Twice over.`)
 
   await expect
-    .poll(() => fs.readFile(join(projectDir, 'boards', 'family', 'characters', 'tessa-ashvale.md'), 'utf8'))
+    .poll(() => fs.readFile(join(projectDir, 'characters', 'tessa-ashvale.md'), 'utf8'))
     .toContain(`${NOTE} Twice over.`)
 })
 

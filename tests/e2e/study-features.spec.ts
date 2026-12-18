@@ -278,13 +278,13 @@ test.describe('board: stacked cards (#66) and revision mode (#67)', () => {
 
 test.describe('assets (#61)', () => {
   test('an image referenced from a note actually loads over zn-asset://', async () => {
-    // A 1×1 red PNG, written straight into the board's assets folder.
+    // A 1×1 red PNG, written straight into the project's assets folder (schema 5, Zyx Plot #87).
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       'base64'
     )
-    await fs.mkdir(join(projectDir, 'boards', 'adm', 'assets'), { recursive: true })
-    await fs.writeFile(join(projectDir, 'boards', 'adm', 'assets', 'diagram.png'), png)
+    await fs.mkdir(join(projectDir, 'assets'), { recursive: true })
+    await fs.writeFile(join(projectDir, 'assets', 'diagram.png'), png)
     await fs.writeFile(
       join(projectDir, 'boards', 'adm', 'notes', 'with-image.md'),
       `---\nuid: n_0020\ntitle: With image\nboards:\n  - adm\n---\n![Diagram](assets/diagram.png)\n`

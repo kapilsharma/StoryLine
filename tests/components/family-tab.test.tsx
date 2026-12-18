@@ -11,7 +11,7 @@ import { makeApi, renderWithProviders } from './test-utils'
  * The Family tab (Issue 29), in jsdom.
  *
  * Deliberately scoped to what jsdom can actually answer: which tabs exist, which
- * nodes are in the DOM, whether the per-board scoping holds, and what read-only
+ * nodes are in the DOM, that the trees are the project's, and what read-only
  * hides. **Not** geometry — jsdom has no layout engine, so every element reports
  * a zero-sized box and an assertion about positions here would pass whether or
  * not the tree is visible. That belongs in Playwright (tests/e2e/family.spec.ts).
@@ -70,6 +70,9 @@ function snapshotWith(boards: BoardData[]): ProjectSnapshot {
       lastOpened: '2026-08-11',
       families: { Ashvale: '#2E8B67' }
     },
+    // Schema 5: the project's pool and trees (Zyx Plot #83, #86).
+    characters: boards[0]?.characters ?? [],
+    views: boards[0]?.views ?? [],
     boards
   }
 }
@@ -101,7 +104,7 @@ async function openFamilyTab(snapshot: ProjectSnapshot, readOnly = false): Promi
 describe('the Family tab', () => {
   it('offers to create the first tree on a board that has none', async () => {
     await openFamilyTab(snapshotWith([boardData('main', 'Main Board', [])]))
-    expect(screen.getByText(/No family tree on this board yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No family tree in this project yet/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Create the first tree/ })).toBeInTheDocument()
   })
 
@@ -113,23 +116,14 @@ describe('the Family tab', () => {
     }
   })
 
-  it('is scoped to the active board — switching boards switches the cast', async () => {
-    const snapshot = snapshotWith([
-      boardData('main', 'Main Board', [everyone]),
-      boardData('other', 'Other Board', [filterDriven('other-tree', 'Other tree')], [
-        person('elsewhere', 'Elsewhere Person')
-      ])
-    ])
+  it("is the project's — the same trees for every board, with no board picker (Zyx Plot #86)", async () => {
+    const main = boardData('main', 'Main Board', [everyone])
+    const snapshot = snapshotWith([main, { ...boardData('other', 'Other Board', [everyone]), views: main.views }])
     await openFamilyTab(snapshot)
     expect(screen.getByText('Edmund Ashvale')).toBeInTheDocument()
-    expect(screen.queryByText('Elsewhere Person')).not.toBeInTheDocument()
-
-    await userEvent.selectOptions(screen.getByRole('combobox'), 'other')
-    await waitFor(() => expect(screen.getByText('Elsewhere Person')).toBeInTheDocument())
-    expect(screen.queryByText('Edmund Ashvale')).not.toBeInTheDocument()
-    // The view tab strip follows the board too.
-    expect(screen.getByRole('button', { name: 'Other tree' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Everyone' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Everyone' })).toBeInTheDocument()
+    // Characters / Timeline / Notes pick a board; the Family tab has none to pick.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('shows a ghost for a referenced-but-missing parent, and says so', async () => {
@@ -249,7 +243,7 @@ describe('the Family tab', () => {
 
   it('read-only on an empty board says so without offering to create', async () => {
     await openFamilyTab(snapshotWith([boardData('main', 'Main Board', [])]), true)
-    expect(screen.getByText(/No family tree on this board yet/)).toBeInTheDocument()
+    expect(screen.getByText(/No family tree in this project yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Create the first tree/ })).not.toBeInTheDocument()
   })
 })

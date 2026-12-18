@@ -25,7 +25,7 @@ const board: Board = {
   collapsedRowGroups: [],
   collapsedColGroups: [],
   zoom: 1,
-  members: null,
+  members: ['aeri'],
   views: ['everyone']
 }
 
@@ -47,7 +47,6 @@ const bundle: ExportBundle = {
   boards: [
     {
       board,
-      characters: [{ id: 'aeri', type: 'character', name: 'Aeri', colour: '#22c55e' }],
       timeline: [{ id: 'ch1', label: 'Chapter 1', order: 1 }],
       colGroups: [],
       notes: [
@@ -57,11 +56,13 @@ const bundle: ExportBundle = {
           title: 'The discovery',
           body: 'Aeri finds the fault in the numbers.'
         }
-      ],
-      views: [view],
-      problems: []
+      ]
     }
   ],
+  // Schema 5: the project's characters and trees, once (StoryLine#253).
+  characters: [{ id: 'aeri', type: 'character', name: 'Aeri', colour: '#22c55e' }],
+  views: [view],
+  problems: [],
   entityBodies: { [entityBodyKey('main', 'character', 'aeri')]: '## Notes\n\nQuiet, precise.' },
   settings: { ...DEFAULT_SETTINGS }
 }
@@ -84,6 +85,36 @@ describe('static api — reads', () => {
     expect(snap.root).toBe(STATIC_ROOT)
     expect(snap.project.name).toBe('My Novel')
     expect(snap.boards[0].board.cards).toHaveLength(1)
+  })
+
+  it('gives the snapshot the project’s characters and trees, and every board the trees', async () => {
+    const snap = await snapshotOf(createStaticApi(bundle).openProject(STATIC_ROOT))
+    expect(snap.characters.map((c) => c.id)).toEqual(['aeri'])
+    expect(snap.views.map((v) => v.id)).toEqual(['everyone'])
+    expect(snap.boards[0].views).toEqual(snap.views)
+    expect(snap.boards[0].characters.map((c) => c.id)).toEqual(['aeri'])
+  })
+
+  it('gives each board its rows and the people the trees draw, with its own groups (StoryLine#253)', async () => {
+    const person = (id: string): ExportBundle['characters'][number] => ({ id, type: 'character', name: id, colour: '#888888' })
+    const two: ExportBundle = {
+      ...bundle,
+      project: { ...bundle.project, boards: ['main', 'arcs'] },
+      characters: [person('aeri'), person('bran'), person('cass'), person('dana')],
+      views: [{ ...defaultView('fam', 'Family'), members: ['dana'] }],
+      boards: [
+        { ...bundle.boards[0], board: { ...board, members: ['aeri'], rowGroups: { aeri: 'Crew' } } },
+        { ...bundle.boards[0], board: { ...board, id: 'arcs', members: ['aeri', 'bran'] } }
+      ]
+    }
+    const snap = await snapshotOf(createStaticApi(two).openProject(STATIC_ROOT))
+    const cast = (i: number): string[] => snap.boards[i].characters.map((c) => c.id)
+    expect(cast(0)).toEqual(['aeri', 'dana'])
+    expect(cast(1)).toEqual(['aeri', 'bran', 'dana'])
+    expect(snap.boards[0].characters[0].group).toBe('Crew')
+    expect(snap.boards[1].characters[0].group).toBeUndefined()
+    // The pool itself never carries a group.
+    expect(snap.characters.map((c) => c.id)).toEqual(['aeri', 'bran', 'cass', 'dana'])
   })
 
   it('strips note bodies from the snapshot, matching the desktop contract', async () => {
@@ -145,10 +176,11 @@ describe('static api — allowed in-session changes', () => {
       arranged: true,
       overrides: { aeri: { x: 10, y: 20 } }
     }))
+    expect(snap.views[0].zoom).toBe(0.5)
+    expect(snap.views[0].overrides).toEqual({ aeri: { x: 10, y: 20 } })
     expect(snap.boards[0].views[0].zoom).toBe(0.5)
-    expect(snap.boards[0].views[0].overrides).toEqual({ aeri: { x: 10, y: 20 } })
     // And it persists for the rest of the session.
-    expect((await snapshotOf(api.reloadProject(STATIC_ROOT))).boards[0].views[0].panX).toBe(40)
+    expect((await snapshotOf(api.reloadProject(STATIC_ROOT))).views[0].panX).toBe(40)
   })
 
   it('does not mutate the bundle it was given', async () => {
@@ -156,19 +188,16 @@ describe('static api — allowed in-session changes', () => {
     await api.saveBoard(STATIC_ROOT, { ...board, zoom: 0.25 })
     await api.saveView(STATIC_ROOT, 'main', { ...view, zoom: 0.25 })
     expect(bundle.boards[0].board.zoom).toBe(1)
-    expect(bundle.boards[0].views[0].zoom).toBe(1)
+    expect(bundle.views[0].zoom).toBe(1)
     expect(bundle.boards[0].notes[0].body).toBe('Aeri finds the fault in the numbers.')
   })
 })
 
-describe('static api — bundles from before v0.6.0', () => {
-  it('loads a board with no views or problems rather than crashing', async () => {
-    const { views: _views, problems: _problems, colGroups: _groups, ...legacyBoard } = bundle.boards[0]
+describe('static api — bundles from before schema v4', () => {
+  it('loads a board with no column groups as a flat board', async () => {
+    const { colGroups: _groups, ...legacyBoard } = bundle.boards[0]
     const legacy = { ...bundle, boards: [legacyBoard] } as ExportBundle
     const snap = await snapshotOf(createStaticApi(legacy).openProject(STATIC_ROOT))
-    expect(snap.boards[0].views).toEqual([])
-    expect(snap.boards[0].problems).toEqual([])
-    // Before schema v4 there were no column groups, and a flat board is right.
     expect(snap.boards[0].colGroups).toEqual([])
   })
 })
@@ -184,7 +213,7 @@ describe('static api — refused writes', () => {
     ['pickProject', () => api.pickProject()],
     ['saveProjectMeta', () => api.saveProjectMeta(STATIC_ROOT, { name: 'Nope', timelineLevelLabels: ['Chapter'], rowLabel: 'Character', kind: 'story', cardStatuses: [], manuscriptLevel: null })],
     ['saveFamilyColours', () => api.saveFamilyColours(STATIC_ROOT, { Aeri: '#000000' })],
-    ['saveCharacter', () => api.saveCharacter(STATIC_ROOT, 'main', bundle.boards[0].characters[0])],
+    ['saveCharacter', () => api.saveCharacter(STATIC_ROOT, 'main', bundle.characters[0])],
     ['deleteCharacter', () => api.deleteCharacter(STATIC_ROOT, 'main', 'aeri')],
     ['renameCharacter', () => api.renameCharacter(STATIC_ROOT, 'main', 'aeri', 'Nope')],
     ['setChildren', () => api.setChildren(STATIC_ROOT, 'main', 'aeri', [])],

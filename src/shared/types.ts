@@ -9,7 +9,8 @@ export type Gender = 'male' | 'female' | 'other' | 'unknown'
 export const GENDERS: Gender[] = ['male', 'female', 'other', 'unknown']
 
 /**
- * A character — one `boards/<boardId>/characters/<id>.md` file.
+ * A character — one `<project>/characters/<id>.md` file (schema 5, Zyx Plot #83;
+ * `boards/<boardId>/characters/` before).
  *
  * The family fields (v0.6.0, Issue 29) are all optional and purely additive: a
  * character file written before the Family tab existed loads unchanged, and a
@@ -26,7 +27,13 @@ export interface Character {
   age?: number
   species?: string
   tags?: string[]
-  /** Optional group label; rows sharing a value are grouped on the board. */
+  /**
+   * Optional group label; rows sharing a value are grouped on the board.
+   *
+   * Schema 5 (Zyx Plot #85): not stored in the character file. Each board keeps
+   * its own in `board.rowGroups`, and the loader fills this in per board, so a
+   * character can be in different groups on different boards.
+   */
   group?: string
   /**
    * What sort of row this is on the board (Issue #119). `plot` marks a
@@ -350,10 +357,18 @@ export interface Board {
   /** Persisted zoom level for this board. */
   zoom: number
   /**
-   * Family-tree view ids in tab order (files under `boards/<id>/views/`).
-   * Added in v0.6.0; absent on older boards and defaulted to `[]`.
+   * Family-tree view ids in tab order. Since schema 5 (Zyx Plot #86) trees
+   * belong to the project and their order is `project.views`; this is kept
+   * only so older board files still parse, and is no longer read.
    */
   views: string[]
+  /**
+   * The group each row is drawn under on this board (Zyx Plot #85, schema 5):
+   * character id → group label. Absent or missing an id = no group. Lives on
+   * the board, not the character, because the same character can belong to
+   * different groups in different books.
+   */
+  rowGroups?: Record<string, string>
   /**
    * Width in px of the sticky row-header column, as the user dragged it (#80).
    *
@@ -385,7 +400,8 @@ export function normalizeRowHeaderWidth(raw: unknown): number | undefined {
 }
 
 /**
- * A saved family tree — one `boards/<boardId>/views/<id>.json` file.
+ * A saved family tree — one `<project>/views/<id>.json` file (schema 5, Zyx Plot #86;
+ * `boards/<boardId>/views/` before).
  *
  * A view is a set of filters over the board's cast plus the camera and any
  * hand-made arrangement. Deleting one deletes a camera and a filter, never a
@@ -472,7 +488,7 @@ export interface View {
  * migration step). Additive/optional changes do NOT bump this — they're handled
  * by lenient parsing + the `normalize*` defaults.
  */
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 /**
  * What sort of project this is (Issue #63).
@@ -539,6 +555,11 @@ export interface Project {
    * changes what the row means.
    */
   manuscriptLevel?: number
+  /**
+   * Family-tree ids in tab order (Zyx Plot #86, schema 5): the files under
+   * `<project>/views/`. Absent = `[]`; a tree file not listed comes after.
+   */
+  views?: string[]
 }
 
 /**

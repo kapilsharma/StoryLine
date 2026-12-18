@@ -175,6 +175,7 @@ async function main(): Promise<void> {
     `  ${bundle.project.name} — ${bundle.boards.length} board(s), ` +
       `${noteCount} note(s): ${bundle.project.boards.join(', ')}`
   )
+  console.log(`  ${bundle.characters.length} character(s), ${bundle.views.length} family tree(s)`)
   console.log(`  theme: ${args.theme}`)
   console.log(`  manuscript: ${args.includeManuscript ? 'included' : 'left out (pass --include-manuscript to publish it)'}`)
 

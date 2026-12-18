@@ -1,8 +1,9 @@
 /**
  * Note assets — images and other files referenced from markdown (Issue #61).
  *
- * An asset lives at `boards/<boardId>/assets/<file>` and is referenced from
- * markdown with a project-relative path:
+ * An asset lives at `<project>/assets/<file>` (one folder for every board since
+ * schema 5, Zyx Plot #87; `boards/<boardId>/assets/` before) and is referenced
+ * from markdown with a project-relative path:
  *
  *     ![Diagram](assets/adm-cycle.png)
  *
@@ -15,15 +16,16 @@
  * {@link AssetResolver} is for:
  *
  *  - **Desktop** — the main process registers a `zn-asset://` protocol and the
- *    renderer rewrites `assets/x.png` to `zn-asset://<boardId>/x.png`. A custom
+ *    renderer rewrites `assets/x.png` to `zn-asset://<boardId>/x.png` (the board
+ *    id no longer picks the folder; see `src/main/index.ts`). A custom
  *    scheme is needed because the renderer's CSP is `img-src 'self' data:` and
  *    `file://` is neither.
- *  - **Static export** — the exporter copies each board's `assets/` folder into
- *    the output as `assets/<boardId>/`, so a plain relative URL satisfies
- *    `'self'` with no scheme at all.
+ *  - **Static export** — the exporter copies the project's `assets/` folder into
+ *    the output as `assets/` (one folder for the site since StoryLine#253), so a
+ *    plain relative URL satisfies `'self'` with no scheme at all.
  */
 
-/** Folder name under a board that holds its assets. */
+/** Folder name under the project that holds its assets (under each board before schema 5). */
 export const ASSETS_DIR = 'assets'
 
 /** Custom scheme the desktop app serves assets over. */
@@ -47,7 +49,7 @@ export const MAX_ASSET_BYTES = 10 * 1024 * 1024
 /** An asset as stored on disk, as returned to the renderer after an import. */
 export interface AssetRef {
   boardId: string
-  /** Filename within the board's assets folder, e.g. `adm-cycle.png`. */
+  /** Filename within the project's assets folder, e.g. `adm-cycle.png`. */
   file: string
   /** What to write in markdown, e.g. `assets/adm-cycle.png`. */
   markdownPath: string
@@ -70,7 +72,7 @@ export function isAssetPath(src: string): boolean {
 export function assetFile(src: string): string | null {
   if (!isAssetPath(src)) return null
   const file = src.replace(/^\.\//, '').slice(ASSETS_DIR.length + 1)
-  // No traversal, no nesting — assets are a flat folder per board.
+  // No traversal, no nesting — assets are one flat folder.
   return file && !file.includes('/') && !file.includes('..') ? file : null
 }
 
@@ -83,10 +85,14 @@ export const desktopAssetResolver: AssetResolver = (boardId, src) => {
   return file ? `${ASSET_SCHEME}://${boardId}/${encodeURIComponent(file)}` : src
 }
 
-/** Static export: assets are copied to `assets/<boardId>/` beside index.html. */
-export const staticAssetResolver: AssetResolver = (boardId, src) => {
+/**
+ * Static export: the project's assets are copied to `assets/` beside index.html.
+ * One folder for every board since schema 5 (Zyx Plot #87, StoryLine#253), so the
+ * board id plays no part.
+ */
+export const staticAssetResolver: AssetResolver = (_boardId, src) => {
   const file = assetFile(src)
-  return file ? `${ASSETS_DIR}/${boardId}/${encodeURIComponent(file)}` : src
+  return file ? `${ASSETS_DIR}/${encodeURIComponent(file)}` : src
 }
 
 /** True if the file can be drawn as a picture — an image card's (#218). Case-insensitive. */

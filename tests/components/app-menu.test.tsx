@@ -63,8 +63,8 @@ beforeEach(() => resetMenuBridge())
 describe('what the window tells the menu', () => {
   it('reports the open project, its tab and the board on screen', async () => {
     const api = await renderApp()
-    await waitFor(() => expect(lastState(api).board).not.toBeNull())
-    expect(lastState(api)).toMatchObject({
+    // The whole report is checked inside the wait: under load some fields arrive a moment after the board.
+    await waitFor(() => expect(lastState(api)).toMatchObject({
       project: true,
       readOnly: false,
       editorOpen: false,
@@ -81,7 +81,7 @@ describe('what the window tells the menu', () => {
         filtersOpen: false,
         revising: false
       }
-    })
+    }))
   })
 
   it('stops reporting a board once the Boards tab is left', async () => {
