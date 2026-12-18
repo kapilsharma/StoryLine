@@ -348,28 +348,28 @@
     {
       "id": "card-24e5379e",
       "noteUid": "n_7e18c107",
-      "rowId": "char-note",
+      "rowId": "char-note-2",
       "colStart": "s1",
       "colEnd": "s1"
     },
     {
       "id": "card-0e6edc08",
       "noteUid": "n_e0d76549",
-      "rowId": "char-note",
+      "rowId": "char-note-2",
       "colStart": "s2",
       "colEnd": "s2"
     },
     {
       "id": "card-166b9aa8",
       "noteUid": "n_02304838",
-      "rowId": "char-note",
+      "rowId": "char-note-2",
       "colStart": "s3",
       "colEnd": "s3"
     },
     {
       "id": "card-e88de74a",
       "noteUid": "n_7ca9b60a",
-      "rowId": "char-note",
+      "rowId": "char-note-2",
       "colStart": "s4",
       "colEnd": "s4"
     },
@@ -509,28 +509,28 @@
     {
       "id": "card-348a0a0b",
       "noteUid": "n_3565305b",
-      "rowId": "publish",
+      "rowId": "publish-2",
       "colStart": "s1",
       "colEnd": "s1"
     },
     {
       "id": "card-cde49b1f",
       "noteUid": "n_a56a56d3",
-      "rowId": "publish",
+      "rowId": "publish-2",
       "colStart": "s2",
       "colEnd": "s2"
     },
     {
       "id": "card-eda9c03a",
       "noteUid": "n_b1af8b20",
-      "rowId": "publish",
+      "rowId": "publish-2",
       "colStart": "s3",
       "colEnd": "s3"
     },
     {
       "id": "card-b3776cf6",
       "noteUid": "n_ec50dc57",
-      "rowId": "publish",
+      "rowId": "publish-2",
       "colStart": "s4",
       "colEnd": "s4"
     },
@@ -642,13 +642,13 @@
         "add-existing",
         "off-board",
         "new-board",
-        "char-note",
+        "char-note-2",
         "tree",
         "image",
         "external",
         "move-project",
         "git",
-        "publish",
+        "publish-2",
         "missing",
         "undo",
         "broken-board"
@@ -671,13 +671,13 @@
         "add-existing",
         "off-board",
         "new-board",
-        "char-note",
+        "char-note-2",
         "tree",
         "image",
         "external",
         "move-project",
         "git",
-        "publish"
+        "publish-2"
       ],
       "hiddenCols": []
     }
@@ -696,13 +696,13 @@
     "add-existing",
     "off-board",
     "new-board",
-    "char-note",
+    "char-note-2",
     "tree",
     "image",
     "external",
     "move-project",
     "git",
-    "publish",
+    "publish-2",
     "missing",
     "undo",
     "broken-board"
@@ -721,13 +721,13 @@
     "add-existing",
     "off-board",
     "new-board",
-    "char-note",
+    "char-note-2",
     "tree",
     "image",
     "external",
     "move-project",
     "git",
-    "publish",
+    "publish-2",
     "missing",
     "undo",
     "broken-board"
@@ -750,5 +750,30 @@
   ],
   "collapsedColGroups": [],
   "zoom": 1,
-  "views": []
+  "views": [],
+  "rowGroups": {
+    "add-card": "Every day",
+    "add-existing": "Content",
+    "broken-board": "When it goes wrong",
+    "char-note-2": "Content",
+    "drill": "Shaping a board",
+    "external": "Files & sharing",
+    "find": "Every day",
+    "general": "Shaping a board",
+    "git": "Files & sharing",
+    "group-rows": "Shaping a board",
+    "image": "Content",
+    "missing": "When it goes wrong",
+    "move-card": "Every day",
+    "move-project": "Files & sharing",
+    "new-board": "Content",
+    "off-board": "Content",
+    "preset": "Shaping a board",
+    "publish-2": "Files & sharing",
+    "reorder": "Shaping a board",
+    "span": "Every day",
+    "tree": "Content",
+    "undo": "When it goes wrong",
+    "write": "Every day"
+  }
 }

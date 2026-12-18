@@ -24,6 +24,12 @@ const snapshot: ProjectSnapshot = {
     lastOpened: '2026-08-11',
     families: {}
   },
+  // Schema 5: the project's pool and trees (Zyx Plot #83, #86).
+  characters: [
+    { id: 'aeri', type: 'character', name: 'Aeri', colour: '#22c55e', hasNote: true },
+    { id: 'bran', type: 'character', name: 'Bran', colour: '#e24b4a' }
+  ],
+  views: [],
   boards: [
     {
       board: {

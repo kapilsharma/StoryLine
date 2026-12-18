@@ -4,6 +4,7 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import {
   ensureBoardDirs,
+  ensureProjectDirs,
   readBoard,
   readCharacter,
   readColumnGroup,
@@ -24,13 +25,16 @@ import { parseFrontmatter } from '@main/data/frontmatter'
  */
 
 let root: string
-const dir = (...p: string[]): string => join(root, 'boards', 'main', ...p)
+// Characters are the project's since schema 5 (Zyx Plot #83); the rest is the board's.
+const dir = (...p: string[]): string =>
+  p[0] === 'characters' ? join(root, ...p) : join(root, 'boards', 'main', ...p)
 const frontmatter = async (...p: string[]): Promise<Record<string, unknown>> =>
   parseFrontmatter(await fs.readFile(dir(...p), 'utf8')).data
 
 beforeEach(async () => {
   root = await fs.mkdtemp(join(tmpdir(), 'zn-story-line-band-'))
   await ensureBoardDirs(root, 'main')
+  await ensureProjectDirs(root)
 })
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
@@ -85,8 +89,8 @@ describe('note dependsOn (#250)', () => {
 describe('calendar row (#250, Zyx Plot #60)', () => {
   it('keeps calendarRow: true on a plot row, as a boolean', async () => {
     await fs.writeFile(dir('characters', 'eras.md'), '---\nid: eras\ntype: character\nname: Eras\ncolour: "#888888"\nrowKind: plot\ncalendarRow: true\n---\n')
-    const { value } = await readCharacter(root, 'main', 'eras')
-    await writeCharacter(root, 'main', { ...value, name: 'Ages' })
+    const { value } = await readCharacter(root, 'eras')
+    await writeCharacter(root, { ...value, name: 'Ages' })
     expect(await frontmatter('characters', 'eras.md')).toMatchObject({ name: 'Ages', rowKind: 'plot', calendarRow: true })
   })
 })

@@ -233,7 +233,7 @@ test('dragging a person freezes the tree and keeps them where they were put', as
 
   // And it survived the round-trip to disk.
   const view = JSON.parse(
-    await fs.readFile(join(projectDir, 'boards', 'family', 'views', 'everyone.json'), 'utf8')
+    await fs.readFile(join(projectDir, 'views', 'everyone.json'), 'utf8')
   )
   expect(view.arranged).toBe(true)
   expect(Object.keys(view.overrides)).toContain(id)

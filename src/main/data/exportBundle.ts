@@ -1,10 +1,18 @@
 import { promises as fs } from 'fs'
 import { basename, dirname, join } from 'path'
-import { EXPORT_FORMAT_VERSION, SNAPSHOT_GLOBAL, entityBodyKey, type ExportBundle } from '@shared/export'
+import {
+  EXPORT_FORMAT_VERSION,
+  SNAPSHOT_GLOBAL,
+  entityBodyKey,
+  type ExportBoard,
+  type ExportBundle
+} from '@shared/export'
 import { DEFAULT_SETTINGS, type AppSettings, type Theme } from '@shared/config'
 import { ASSETS_DIR } from '@shared/assets'
-import type { BoardData } from '@shared/ipc'
+import { buildGraph } from '@shared/graph'
 import { withoutManuscript } from '@shared/manuscript'
+import { viewMembers } from '@shared/selection'
+import type { Board, Character, View } from '@shared/types'
 import { loadSnapshot } from '../projectService'
 import { listNotes, readEntityBody } from './repository'
 import {
@@ -21,6 +29,9 @@ import {
  * export can never disagree with what the desktop app would show. Two things it
  * adds on top of a live snapshot: full note bodies (a static site has no lazy
  * loader) and the character/timeline markdown bodies the editor reads.
+ *
+ * Characters and family trees are the project's since schema 5 (Zyx Plot #83,
+ * #86), so the bundle carries them once, not with every board (StoryLine#253).
  *
  * Pure Node: no Electron, so it runs from a plain script.
  */
@@ -84,6 +95,41 @@ export class UnknownBoardError extends Error {
   }
 }
 
+/**
+ * The characters a published site shows (StoryLine#253): the rows of the
+ * exported boards, and everyone a family tree draws (the trees are the
+ * project's, published whole). Anyone else in the pool stays out: characters
+ * only on boards left unpublished, and reference characters on no board or tree.
+ *
+ * A relation to someone left out is dropped too, or the site's tree would draw
+ * them as a "missing person" where the app draws nothing. A relation to an id
+ * that is not in the project at all stays, as the app shows it.
+ */
+export function publishedCharacters(pool: Character[], views: View[], boards: Board[]): Character[] {
+  const keep = new Set<string>()
+  for (const board of boards) for (const id of board.members ?? pool.map((c) => c.id)) keep.add(id)
+  // The same graph the app draws trees from: plot rows are not people (Issue #119).
+  const graph = buildGraph(pool.filter((c) => c.rowKind !== 'plot'))
+  for (const view of views) for (const id of viewMembers(graph, view)) keep.add(id)
+
+  const inPool = new Set(pool.map((c) => c.id))
+  const gone = (id: string): boolean => inPool.has(id) && !keep.has(id)
+  return pool
+    .filter((c) => keep.has(c.id))
+    .map((c) => {
+      if (!(c.father && gone(c.father)) && !(c.mother && gone(c.mother)) && !c.spouse?.some(gone)) return c
+      const next = { ...c }
+      if (next.father && gone(next.father)) delete next.father
+      if (next.mother && gone(next.mother)) delete next.mother
+      if (next.spouse) {
+        const spouse = next.spouse.filter((id) => !gone(id))
+        if (spouse.length > 0) next.spouse = spouse
+        else delete next.spouse
+      }
+      return next
+    })
+}
+
 export async function buildExportBundle(root: string, options: ExportOptions): Promise<ExportBundle> {
   const snapshot = await loadSnapshot(root)
   const available = snapshot.boards.map((bd) => bd.board.id)
@@ -96,7 +142,7 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
   // Selection order wins when given, so `--boards b,a` publishes tabs in that order.
   const selected = requested.length > 0 ? requested : available
 
-  const boards: BoardData[] = []
+  const boards: ExportBoard[] = []
   const entityBodies: Record<string, string> = {}
 
   for (const boardId of selected) {
@@ -107,16 +153,12 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
     // needs them in full.
     const notes = await listNotes(root, boardId)
     const full = { ...boardData, notes }
-    boards.push(options.includeManuscript ? full : withoutManuscript(full))
+    // The pool, trees and problems are the project's, written once below.
+    const { characters: _pool, views: _trees, problems: _graph, ...board } = options.includeManuscript
+      ? full
+      : withoutManuscript(full)
+    boards.push(board)
 
-    for (const character of boardData.characters) {
-      entityBodies[entityBodyKey(boardId, 'character', character.id)] = await readEntityBody(
-        root,
-        boardId,
-        'character',
-        character.id
-      )
-    }
     for (const unit of boardData.timeline) {
       entityBodies[entityBodyKey(boardId, 'timeline', unit.id)] = await readEntityBody(
         root,
@@ -136,6 +178,21 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
     }
   }
 
+  const characters = publishedCharacters(
+    snapshot.characters,
+    snapshot.views,
+    boards.map((bd) => bd.board)
+  )
+  // One body per character, however many boards it is on.
+  for (const character of characters) {
+    entityBodies[entityBodyKey('', 'character', character.id)] = await readEntityBody(
+      root,
+      '',
+      'character',
+      character.id
+    )
+  }
+
   return {
     formatVersion: EXPORT_FORMAT_VERSION,
     generatedAt: options.generatedAt,
@@ -145,6 +202,9 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
       ? { ...snapshot.project, boards: selected }
       : { ...snapshot.project, boards: selected, manuscriptLevel: undefined },
     boards,
+    characters,
+    views: snapshot.views,
+    problems: buildGraph(characters).problems,
     entityBodies,
     settings: options.settings ?? { ...DEFAULT_SETTINGS },
     // The folder's name only, never its path (#244): Zyx Plot names its link file
@@ -186,27 +246,32 @@ async function prepareExportOutDir(dir: string, force: boolean): Promise<void> {
 }
 
 /**
- * Copy each exported board's `assets/` folder into `<out>/assets/<boardId>/`,
- * the layout `staticAssetResolver` expects. Returns how many files were copied.
+ * Copy the project's `assets/` folder into `<out>/assets/`, the layout
+ * `staticAssetResolver` expects. Returns how many files were copied.
+ *
+ * One folder for the whole site: since schema 5 (Zyx Plot #87) the assets are
+ * the project's, shared by every board (StoryLine#253).
  */
-async function copyExportAssets(projectRoot: string, outDir: string, boardIds: string[]): Promise<number> {
-  let copied = 0
-  for (const boardId of boardIds) {
-    const from = join(projectRoot, 'boards', boardId, ASSETS_DIR)
-    let names: string[]
-    try {
-      names = await fs.readdir(from)
-    } catch {
-      continue // no assets on this board
-    }
-    const to = join(outDir, ASSETS_DIR, boardId)
-    await fs.mkdir(to, { recursive: true })
-    for (const name of names.filter((n) => !n.startsWith('.'))) {
-      await fs.cp(join(from, name), join(to, name), { recursive: true })
-      copied++
-    }
+export async function copyExportAssets(projectRoot: string, outDir: string): Promise<number> {
+  const from = join(projectRoot, ASSETS_DIR)
+  let names: string[]
+  try {
+    names = await fs.readdir(from)
+  } catch {
+    return 0 // no assets in this project
   }
-  return copied
+  const files = names.filter((n) => !n.startsWith('.'))
+  if (files.length === 0) return 0
+  const to = join(outDir, ASSETS_DIR)
+  await fs.mkdir(to, { recursive: true })
+  for (const name of files) {
+    // The shell's own hashed bundle lives in `assets/` too; never overwrite it.
+    await fs.cp(join(from, name), join(to, name), { recursive: true, force: false, errorOnExist: true }).catch((err) => {
+      if ((err as NodeJS.ErrnoException).code !== 'ERR_FS_CP_EEXIST') throw err
+      throw new Error(`Project asset "${name}" has the same name as a file of the site itself. Rename it.`)
+    })
+  }
+  return files.length
 }
 
 /** Total bytes and file count under a folder, for the summary line. */
@@ -283,7 +348,7 @@ export async function assembleStaticSite(options: AssembleSiteOptions): Promise<
   // than inlined so the page stays small and the CSP's `img-src 'self'` is
   // satisfied by a plain relative URL — which is exactly what
   // `staticAssetResolver` produces.
-  const assetCount = await copyExportAssets(projectRoot, outDir, bundle.project.boards)
+  const assetCount = await copyExportAssets(projectRoot, outDir)
 
   const group = options.group !== undefined ? options.group : await resolveProjectGroup(projectRoot)
   if (group) {

@@ -85,11 +85,12 @@ interface StoreValue {
   setActiveBoard: (id: string) => void
 
   /**
-   * The active board's cast as people-and-unions, for the Family tab. Derived
-   * from the snapshot and memoised — never rebuilt per frame. Null with no board.
+   * The project's characters as people-and-unions, for the Family tab (the pool
+   * since schema 5, Zyx Plot #86). Derived from the snapshot and memoised —
+   * never rebuilt per frame. Null with no project.
    */
   graph: FamilyGraph | null
-  /** The active board's saved family trees, in tab order. */
+  /** The project's saved family trees, in tab order (Zyx Plot #86). */
   views: View[]
   activeViewId: string | null
   activeView: View | null
@@ -247,7 +248,8 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
     }
   }, [snapshot, activeBoardId])
 
-  const views = useMemo(() => activeBoard?.views ?? [], [activeBoard])
+  // Trees are the project's since schema 5 (Zyx Plot #86), the same for every board.
+  const views = useMemo(() => snapshot?.views ?? [], [snapshot?.views])
   const activeView = useMemo(() => views.find((v) => v.id === activeViewId) ?? null, [views, activeViewId])
 
   // Keep the active view valid as views (and boards) come and go.
@@ -257,11 +259,13 @@ export function StoreProvider({ children, readOnly = false, bootRoot }: StorePro
   }, [views, activeViewId])
 
   /**
-   * The family graph is derived, not stored — rebuilt only when the active
-   * board's characters change. Depending on the array identity rather than the
-   * whole snapshot keeps a note or card edit from re-laying-out the tree.
+   * The family graph is derived, not stored — rebuilt only when the project's
+   * characters change. Depending on the array identity rather than the whole
+   * snapshot keeps a note or card edit from re-laying-out the tree. Built from
+   * the pool, not a board's cast: a published board carries only the people it
+   * needs (StoryLine#253), and a tree may draw anyone in the project.
    */
-  const characters = activeBoard?.characters
+  const characters = snapshot?.characters
   const graph = useMemo<FamilyGraph | null>(
     // Plot rows (Issue #119) are planning threads, not people, so they are kept
     // out of the family graph — otherwise a "transformation" row would show up as

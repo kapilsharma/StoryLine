@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { familiesIn, familyOf, UNKNOWN_FAMILY_COLOUR } from '@shared/families'
 import { useStore } from '../../store'
-import { BoardPicker } from '../BoardPicker'
 import { AddToTree } from './AddToTree'
 import { NewTreeModal } from './NewTreeModal'
 import { DEFAULT_LAYOUT_OPTIONS, DEFAULT_YEARS_PER_ROW, type LayoutOptions } from './layout'
@@ -10,14 +9,13 @@ import { ViewSettings } from './ViewSettings'
 import { ViewTabs } from './ViewTabs'
 
 /**
- * Board picker above, view tabs inside. The tree is drawn over one board's cast,
- * so which board is showing has to be visible and switchable — the same picker
- * the Characters / Timeline / Notes tabs use.
+ * The tab's frame. No board picker, unlike the Characters / Timeline / Notes
+ * tabs: since schema 5 the trees are the project's and draw from its whole
+ * cast (Zyx Plot #86, StoryLine#253), so there is no board to choose.
  */
 function Shell({ children }: { children: ReactNode }): JSX.Element {
   return (
     <div className="board-scoped-tab">
-      <BoardPicker />
       <div className="family-view">{children}</div>
     </div>
   )
@@ -26,10 +24,9 @@ function Shell({ children }: { children: ReactNode }): JSX.Element {
 /**
  * The Family tab: view tab strip, toolbar, canvas, and the problems panel.
  *
- * Scoped to the **active board's** cast, because boards have been fully
- * independent since v0.2.0 — a tree spanning two of them would have no shared
- * characters to draw. Everything here lives inside `.family-view`, which is both
- * the CSS scope and the flex container the canvas needs to size itself against.
+ * The project's trees over the project's characters (schema 5). Everything here
+ * lives inside `.family-view`, which is both the CSS scope and the flex
+ * container the canvas needs to size itself against.
  */
 export function FamilyView(): JSX.Element {
   const { graph, views, activeView, activeBoard, snapshot, saveView, config, readOnly } = useStore()
@@ -71,16 +68,16 @@ export function FamilyView(): JSX.Element {
     )
   }
 
-  // A board with no `views/` folder yet. Offering the first tree here beats
+  // A project with no `views/` folder yet. Offering the first tree here beats
   // creating one silently on open, which would write to every project on upgrade.
   if (!views.length) {
     return (
       <Shell>
         <div className="tree-empty">
-          <p>No family tree on this board yet.</p>
+          <p>No family tree in this project yet.</p>
           <p className="hint">
-            A tree is a saved set of filters over this board&rsquo;s characters — who it is centred
-            on, and how many generations up and down to follow.
+            A tree is a saved set of filters over the project&rsquo;s characters — who it is
+            centred on, and how many generations up and down to follow.
           </p>
           {!readOnly && (
             <button className="btn primary" onClick={() => setShowNew(true)}>

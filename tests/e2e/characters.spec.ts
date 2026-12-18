@@ -20,7 +20,7 @@ let window: Page
 let projectDir: string
 
 const charFile = (id: string): string =>
-  join(projectDir, 'boards', 'family', 'characters', `${id}.md`)
+  join(projectDir, 'characters', `${id}.md`) // the project's pool since schema 5 (Zyx Plot #83)
 
 test.beforeAll(async () => {
   projectDir = join(await fs.mkdtemp(join(tmpdir(), 'zn-characters-e2e-')), 'ashvale-family')

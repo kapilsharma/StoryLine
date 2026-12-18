@@ -49,6 +49,8 @@ const snapshot: ProjectSnapshot = {
     lastOpened: '2026-08-11',
     families: {}
   },
+  characters: board.characters,
+  views: [],
   boards: [board]
 }
 

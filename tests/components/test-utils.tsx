@@ -5,6 +5,7 @@ import type { AppApi, BoardData, ProjectSnapshot, SnapshotReply } from '@shared/
 import type { AppConfig } from '@shared/config'
 import type { Board, Character, ColumnGroup, Note, Project, TimelineUnit } from '@shared/types'
 import { SCHEMA_VERSION } from '@shared/types'
+import { withoutGroup } from '@shared/pool'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import { StoreProvider } from '@renderer/store'
 import { PromptProvider } from '@renderer/components/PromptModal'
@@ -27,6 +28,7 @@ export function makeApi(overrides: Partial<AppApi> = {}): AppApi {
     saveCharacter: vi.fn(),
     addCharacters: vi.fn(),
     deleteCharacter: vi.fn(),
+    mergeCharacters: vi.fn(),
     renameCharacter: vi.fn(),
     setChildren: vi.fn(),
     saveTimelineUnit: vi.fn(),
@@ -132,6 +134,17 @@ export function makeSnapshot(
     ...over.board
   }
 
+  const boards = over.boards ?? [
+    {
+      board,
+      characters: over.characters ?? [],
+      timeline: over.timeline ?? [],
+      colGroups: over.colGroups ?? [],
+      notes: over.notes ?? [],
+      views: [],
+      problems: []
+    }
+  ]
   return {
     root: '/project',
     project: {
@@ -144,17 +157,10 @@ export function makeSnapshot(
       families: {},
       ...over.project
     },
-    boards: over.boards ?? [
-      {
-        board,
-        characters: over.characters ?? [],
-        timeline: over.timeline ?? [],
-        colGroups: over.colGroups ?? [],
-        notes: over.notes ?? [],
-        views: [],
-        problems: []
-      }
-    ]
+    // Schema 5 (Zyx Plot #83, #86): the project's pool (no per-board group) and trees.
+    characters: (boards[0]?.characters ?? []).map(withoutGroup),
+    views: boards[0]?.views ?? [],
+    boards
   }
 }
 

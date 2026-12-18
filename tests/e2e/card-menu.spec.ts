@@ -123,7 +123,7 @@ test('No status clears the status', async () => {
 })
 
 test.describe('image (#235)', () => {
-  const assets = (): string => join(projectDir, 'boards', 'main', 'assets')
+  const assets = (): string => join(projectDir, 'assets') // the project's since schema 5 (Zyx Plot #87)
   const menuButton = (label: string): ReturnType<Page['locator']> =>
     window.locator('.context-menu > button', { hasText: label })
 

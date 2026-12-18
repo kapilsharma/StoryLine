@@ -4,6 +4,7 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import {
   ensureBoardDirs,
+  ensureProjectDirs,
   readCharacter,
   readNote,
   readTimelineUnit,
@@ -20,13 +21,16 @@ import { parseFrontmatter } from '@main/data/frontmatter'
  */
 
 let root: string
-const dir = (...p: string[]): string => join(root, 'boards', 'main', ...p)
+// Characters are the project's since schema 5 (Zyx Plot #83); the rest is the board's.
+const dir = (...p: string[]): string =>
+  p[0] === 'characters' ? join(root, ...p) : join(root, 'boards', 'main', ...p)
 const data = async (...p: string[]): Promise<Record<string, unknown>> =>
   parseFrontmatter(await fs.readFile(dir(...p), 'utf8')).data
 
 beforeEach(async () => {
   root = await fs.mkdtemp(join(tmpdir(), 'zn-story-line-yaml-'))
   await ensureBoardDirs(root, 'main')
+  await ensureProjectDirs(root)
 })
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
@@ -77,9 +81,9 @@ describe('reading YAML as Obsidian does (#251)', () => {
       dir('characters', 'k.md'),
       '---\nid: k\ntype: character\nname: K\ncolour: "#888888"\nbirthday: 1984-06-12\nmet: 1999-01-02\n---\n'
     )
-    const { value } = await readCharacter(root, 'main', 'k')
+    const { value } = await readCharacter(root, 'k')
     expect(value.birthday).toBe('1984-06-12')
-    await writeCharacter(root, 'main', value)
+    await writeCharacter(root, value)
     expect(await data('characters', 'k.md')).toMatchObject({ birthday: '1984-06-12', met: '1999-01-02' })
   })
 })

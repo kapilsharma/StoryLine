@@ -9,18 +9,33 @@
  */
 import type { AppSettings } from './config'
 import type { BoardData, EntityBodyKind } from './ipc'
-import type { Project } from './types'
+import type { Character, Problem, Project, View } from './types'
 
 /** Global that the generated `snapshot.js` assigns the bundle to. */
 export const SNAPSHOT_GLOBAL = '__ZN_SNAPSHOT__'
 
-/** Bumped only if the bundle shape changes in a way an older shell can't read. */
-export const EXPORT_FORMAT_VERSION = 1
+/**
+ * Bumped only if the bundle shape changes in a way an older shell can't read.
+ * 2: characters and family trees moved from each board to the project
+ * (schema 5, StoryLine#253).
+ */
+export const EXPORT_FORMAT_VERSION = 2
 
-/** Key into {@link ExportBundle.entityBodies}. */
+/**
+ * Key into {@link ExportBundle.entityBodies}. A character's body is the
+ * project's since schema 5 (Zyx Plot #83), so its key has no board in it.
+ */
 export function entityBodyKey(boardId: string, kind: EntityBodyKind, id: string): string {
-  return `${boardId}/${kind}/${id}`
+  return kind === 'character' ? `character/${id}` : `${boardId}/${kind}/${id}`
 }
+
+/**
+ * A board as the bundle holds it. Its characters, trees and family-graph
+ * problems are the project's ({@link ExportBundle.characters} and friends), so
+ * they are written once rather than with every board; `createStaticApi` puts
+ * them back. The board's rows are `board.members`, its groups `board.rowGroups`.
+ */
+export type ExportBoard = Omit<BoardData, 'characters' | 'views' | 'problems'>
 
 export interface ExportBundle {
   formatVersion: number
@@ -33,14 +48,19 @@ export interface ExportBundle {
   /**
    * The exported boards. Unlike a live `ProjectSnapshot`, notes here carry their
    * full markdown body — a static export has no lazy loader to fetch them from.
-   *
-   * Each board also carries its family trees (`views`) and family-graph
-   * `problems`. Both were added in v0.6.0 without bumping
-   * {@link EXPORT_FORMAT_VERSION}: the addition is purely additive, and
-   * `createStaticApi` defaults them, so an older bundle still loads.
    */
-  boards: BoardData[]
-  /** Character/timeline markdown bodies, keyed by {@link entityBodyKey}. */
+  boards: ExportBoard[]
+  /**
+   * The project's characters that the site shows (StoryLine#253), each once and
+   * without `group` (that is per board, in `board.rowGroups`): the rows of the
+   * exported boards and everyone a family tree draws.
+   */
+  characters: Character[]
+  /** The project's family trees, in `project.views` order (Zyx Plot #86). */
+  views: View[]
+  /** Family-graph problems over {@link characters}. */
+  problems: Problem[]
+  /** Character/timeline/column-group markdown bodies, keyed by {@link entityBodyKey}. */
   entityBodies: Record<string, string>
   /**
    * Appearance settings only — theme, card font size, preview colours. Recents

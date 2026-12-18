@@ -93,11 +93,12 @@ test.afterAll(async () => {
 })
 
 test.describe('opening a v3 project', () => {
-  test('migrates it: groups become files, the project is stamped v4, a backup is kept', async () => {
+  test('migrates it: groups become files, the project is stamped current (v5), a backup is kept', async () => {
     expect(await exists(join(projectDir, 'boards/main/colgroups/act-1.md'))).toBe(true)
     expect(await exists(join(projectDir, 'boards/main/colgroups/act-2.md'))).toBe(true)
     expect(await exists(join(projectDir, '.zn-story-line-backup-v3'))).toBe(true)
-    expect(JSON.parse(await read('project.json')).schemaVersion).toBe(4)
+    // Then on to schema 5 (Zyx Plot #82), in the same open.
+    expect(JSON.parse(await read('project.json')).schemaVersion).toBe(5)
     expect(await read('boards/main/timeline/ch1.md')).toMatch(/^parent: act-1$/m)
     expect(await read('boards/main/timeline/ch1.md')).not.toMatch(/^group:/m)
   })

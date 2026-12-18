@@ -363,5 +363,20 @@
   "collapsedRowGroups": [],
   "collapsedColGroups": [],
   "zoom": 1,
-  "views": []
+  "views": [],
+  "rowGroups": {
+    "backup": "Keep it",
+    "cards": "Fill it in",
+    "cols": "Fill it in",
+    "files": "Keep it",
+    "grid": "Set up",
+    "group": "Shape it",
+    "install": "Set up",
+    "labels": "Shape it",
+    "new-project": "Set up",
+    "notes": "Fill it in",
+    "presets": "Shape it",
+    "publish": "Keep it",
+    "rows": "Fill it in"
+  }
 }

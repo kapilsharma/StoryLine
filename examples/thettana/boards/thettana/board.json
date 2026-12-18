@@ -221,7 +221,12 @@
   "collapsedRowGroups": [],
   "collapsedColGroups": [],
   "zoom": 1,
-  "views": [
-    "everyone"
-  ]
+  "views": [],
+  "rowGroups": {
+    "kenera": "Family",
+    "korvaan": "Others",
+    "olwen-drask": "Others",
+    "senkor": "Researchers",
+    "vaeli": "Researchers"
+  }
 }

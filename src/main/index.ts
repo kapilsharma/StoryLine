@@ -14,8 +14,11 @@ import { currentRoot } from './projectService'
  * registered here and allowed by the CSP in `src/renderer/index.html`.
  *
  * `zn-asset://<boardId>/<file>` resolves inside the *currently open* project
- * only, and the filename is rejected if it tries to escape the board's assets
- * folder. Nothing else on disk is reachable through it.
+ * only, and the filename is rejected if it tries to escape the assets folder.
+ * Nothing else on disk is reachable through it. Since schema 5 (Zyx Plot #87)
+ * the folder is the project's `assets/`, shared by every board; the board id
+ * stays in the URL (the renderer still names the board a note is on) but no
+ * longer picks the folder.
  */
 protocol.registerSchemesAsPrivileged([
   { scheme: ASSET_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }
@@ -35,7 +38,7 @@ function registerAssetProtocol(): void {
       return new Response('Bad asset path', { status: 400 })
     }
 
-    return net.fetch(pathToFileURL(assetPath(root, boardId, file)).toString())
+    return net.fetch(pathToFileURL(assetPath(root, file)).toString())
   })
 }
 
