@@ -11,8 +11,9 @@ import { DEFAULT_SETTINGS, type AppSettings, type Theme } from '@shared/config'
 import { ASSETS_DIR } from '@shared/assets'
 import { buildGraph } from '@shared/graph'
 import { withoutManuscript } from '@shared/manuscript'
+import { placeUses } from '@shared/places'
 import { viewMembers } from '@shared/selection'
-import type { Board, Character, View } from '@shared/types'
+import type { Board, Character, Place, View } from '@shared/types'
 import { loadSnapshot } from '../projectService'
 import { listNotes, readEntityBody } from './repository'
 import {
@@ -130,6 +131,16 @@ export function publishedCharacters(pool: Character[], views: View[], boards: Bo
     })
 }
 
+/**
+ * The places a published site shows (StoryLine#256): those a published card
+ * happens in. A place no published card names stays out, as characters on no
+ * published board do. Manuscript cards have no place (`placeUses` skips them).
+ */
+export function publishedPlaces(places: Place[], boards: ExportBoard[]): Place[] {
+  const used = placeUses({ boards })
+  return places.filter((p) => used.has(p.id))
+}
+
 export async function buildExportBundle(root: string, options: ExportOptions): Promise<ExportBundle> {
   const snapshot = await loadSnapshot(root)
   const available = snapshot.boards.map((bd) => bd.board.id)
@@ -209,7 +220,8 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
     settings: options.settings ?? { ...DEFAULT_SETTINGS },
     // The folder's name only, never its path (#244): Zyx Plot names its link file
     // after it, so the site can tell this project's links from another's.
-    projectFolder: basename(root)
+    projectFolder: basename(root),
+    places: publishedPlaces(snapshot.places, boards)
   }
 }
 

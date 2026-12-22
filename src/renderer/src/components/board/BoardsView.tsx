@@ -279,7 +279,11 @@ export function BoardsView(): JSX.Element {
         <>
           {/* Filters sit just below the tabs (#140), shown by the toolbar's 🔍. */}
           {filtersOpen && activeBoard && (
-            <BoardFilterBar data={activeBoard} statuses={snapshot ? cardStatuses(snapshot.project) : []} />
+            <BoardFilterBar
+              data={activeBoard}
+              statuses={snapshot ? cardStatuses(snapshot.project) : []}
+              places={snapshot?.places ?? []}
+            />
           )}
 
           <div className="board-toolbar">
