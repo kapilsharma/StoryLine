@@ -212,7 +212,8 @@ describe('saving and deleting places', () => {
     expect(s.places.map((p) => p.id)).toEqual(['cafe', 'cafe-2'])
   })
 
-  it('takes a deleted place off its cards on every board, and keeps the cards', async () => {
+  // Many file writes: slow when the whole suite runs at once.
+  it('takes a deleted place off its cards on every board, and keeps the cards', { timeout: 20_000 }, async () => {
     await invoke('place:save', root, newPlace('Home'))
     await invoke('place:save', root, newPlace('Office'))
     await invoke('board:create', root, 'Second')

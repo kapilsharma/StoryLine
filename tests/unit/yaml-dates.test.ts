@@ -64,7 +64,9 @@ describe('reading YAML as Obsidian does (#251)', () => {
       title: 'Renamed',
       created: '2026-12-01',
       date: '1875-06-01',
-      end: 1876,
+      // A card date is text since StoryLine#257, quoted when saved, as Zyx Plot writes it
+      // (Zyx Plot #93, "Design - Month and day dates" §5). The year itself is kept.
+      end: '1876',
       published: '2026-12-01T10:00:00Z'
     })
   })

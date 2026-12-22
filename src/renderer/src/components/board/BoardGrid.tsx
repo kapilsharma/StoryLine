@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Board, Card, Character, ColumnGroup, Place } from '@shared/types'
+import type { Board, Card, Character, ColumnGroup, Note, Place } from '@shared/types'
 import {
   ROW_HEADER_W_DEFAULT,
   ROW_HEADER_W_MAX_FRACTION,
@@ -7,13 +7,19 @@ import {
 } from '@shared/types'
 import type { BoardData } from '@shared/ipc'
 import { cardStatuses, findCardStatus } from '@shared/cardStatus'
-import { cardColors } from '@shared/cardColor'
+import { cardColors, solidColors } from '@shared/cardColor'
 import { cardImageActions, cardMenuGroups, type CardMenuPatch } from '@shared/cardMenu'
 import { DEFAULT_SETTINGS } from '@shared/config'
 import type { CardImageTitle } from '@shared/config'
 import { desktopAssetResolver, staticAssetResolver } from '@shared/assets'
 import { MANUSCRIPT_ROW_ID, cellKey, isManuscriptCard, manuscriptLevel } from '@shared/manuscript'
 import { placeOf } from '@shared/places'
+import type { Calendar } from '@shared/calendar/calendars'
+import { GREGORIAN, cardDateLine, cardSpan, spanLines, storedDateProblems } from '@shared/calendar/dates'
+import { anyColumnDated, columnSpans, type ColumnSpan } from '@shared/calendar/columnDates'
+import { dependsLines, resolveDependsOn, type DependsLine } from '@renderer/lib/calendar/dependsOn'
+import { isCalendarRow } from '@shared/types'
+import { shownDateCalendars } from '@shared/dateCalendars'
 import { useStore } from '../../store'
 import { usePrompt } from '../PromptModal'
 import { CardImageDialog } from '../CardImageField'
@@ -32,7 +38,8 @@ import {
   rowWindow,
   withFilters,
   withCardFilters,
-  withPlaceFilter
+  withPlaceFilter,
+  isBandLine
 } from './grid-utils'
 import type { PlacedCard, PlacedManuscriptCell, RowLine } from './grid-utils'
 
@@ -50,6 +57,13 @@ const COLHEAD_H = 44
 const ZOOM_SAVE_DELAY = 150
 /** Vertical gap between stacked cards, and above/below the stack (#66). */
 const STACK_GAP = 6
+/**
+ * The timeline band (StoryLine#257, Zyx Plot #71): calendar rows are thin, their
+ * cards one-line solid bars. The same sizes as Zyx Plot's, at 100% zoom.
+ */
+const BAND_ROW_H = 28
+const BAND_CARD_H = 22
+const BAND_GAP = 3
 /** Columns rendered beyond each edge of the viewport, so a scroll shows no gap (#150). */
 const OVERSCAN_COLS = 6
 /** Row lines rendered beyond each edge of the viewport (#157). */
@@ -111,6 +125,7 @@ function rafThrottle<E>(fn: (e: E) => void): {
 /** Stable empty list, so a board without groups doesn't re-run the layout memo every render. */
 const NO_GROUPS: ColumnGroup[] = []
 const NO_PLACES: Place[] = []
+const NO_CALENDARS: Calendar[] = []
 const NO_FILTER = new Set<string>()
 
 /**
@@ -257,6 +272,18 @@ interface BoardCardProps {
   title: string
   hasBody: boolean
   hasLinks: boolean
+  /** The card's dates in the board's chosen calendars (StoryLine#257, Zyx Plot #59); '' = no date line. */
+  dateLine?: string
+  /** Why a date can't be read (Zyx Plot #59): shown as ⚠️ before the title. '' = none. */
+  dateProblem?: string
+  /**
+   * A bar in the timeline band (Zyx Plot #71): one solid colour, its title on
+   * one line and nothing else, never expanded. `inset*` (px) start or end it
+   * inside its first or last column (Zyx Plot #74).
+   */
+  band?: { fill: string; text: string; insetLeft: number; insetRight: number }
+  /** The gap between stacked cards on this line. */
+  stackGap?: number
   /**
    * A card shown inside a collapsed group (#161): it opens and hovers like any
    * card but can't be dragged, resized, expanded or edited from its menu, since
@@ -274,6 +301,87 @@ interface BoardCardProps {
   onBeginResize: (e: React.PointerEvent, card: Card, edge: 'start' | 'end') => void
   onCardDragStart: (e: React.DragEvent, card: Card) => void
   onOpenMenu: (e: React.MouseEvent, cardId: string) => void
+}
+
+/** Gap between a card and its column's edges: `.board-card`'s side margin. */
+const CARD_SIDE_MARGIN = 6
+
+/**
+ * The depends-on lines (Zyx Plot #75) as one SVG over the grid: from the end of
+ * each earlier bar to the start of the bar that depends on it, red and dashed
+ * when that bar starts first. Worked out from the layout, not measured, like
+ * the row window; the same curves Zyx Plot draws.
+ */
+function DependsLines({
+  lines,
+  headerW,
+  colW,
+  lineTops,
+  stackDepth,
+  slotHOf,
+  gapOf
+}: {
+  lines: DependsLine[]
+  headerW: number
+  colW: number
+  lineTops: number[]
+  stackDepth: Map<number, number>
+  slotHOf: (lineIndex: number) => number
+  gapOf: (lineIndex: number) => number
+}): JSX.Element {
+  const slotX = (slot: number): number => headerW + slot * colW
+  // Along time: where a bar's start and end are drawn (its margins, #74 insets included).
+  const startAt = (pc: PlacedCard): number =>
+    slotX(pc.startSlot) + (pc.startFrac > 0 ? pc.startFrac * colW : CARD_SIDE_MARGIN)
+  const endAt = (pc: PlacedCard): number =>
+    slotX(pc.endSlot + 1) - (pc.endFrac < 1 ? (1 - pc.endFrac) * colW : CARD_SIDE_MARGIN)
+  // Across: the middle of the bar, on its stack level.
+  const middle = (pc: PlacedCard): number => {
+    const top = lineTops[pc.lineIndex]
+    const depth = stackDepth.get(pc.lineIndex) ?? 1
+    if (depth === 1) return (top + lineTops[pc.lineIndex + 1]) / 2
+    const h = slotHOf(pc.lineIndex)
+    const gap = gapOf(pc.lineIndex)
+    return top + gap + pc.stackIndex * (h + gap) + h / 2
+  }
+  return (
+    <svg className="board-depends" aria-hidden="true" width={1} height={1}>
+      <defs>
+        {(['ok', 'late'] as const).map((kind) => (
+          <marker
+            key={kind}
+            id={`dep-arrow-${kind}`}
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L8,4 L0,8 z" className={`dep-head ${kind}`} />
+          </marker>
+        ))}
+      </defs>
+      {lines.map((line) => {
+        const x1 = endAt(line.from)
+        const y1 = middle(line.from)
+        const x2 = startAt(line.to)
+        const y2 = middle(line.to)
+        const bend = Math.max(24, Math.abs(x2 - x1) / 2)
+        const kind = line.late ? 'late' : 'ok'
+        return (
+          <path
+            key={`${line.from.card.id}>${line.to.card.id}`}
+            d={`M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`}
+            className={`dep-line ${kind}`}
+            markerEnd={`url(#dep-arrow-${kind})`}
+            data-from={line.from.card.id}
+            data-to={line.to.card.id}
+          />
+        )
+      })}
+    </svg>
+  )
 }
 
 const BoardCard = memo(function BoardCard({
@@ -299,6 +407,10 @@ const BoardCard = memo(function BoardCard({
   title,
   hasBody,
   hasLinks,
+  dateLine = '',
+  dateProblem = '',
+  band,
+  stackGap = STACK_GAP,
   readOnly = false,
   fixed = false,
   onOpenNote,
@@ -312,7 +424,9 @@ const BoardCard = memo(function BoardCard({
   const movable = !readOnly && !fixed
   // A hidden card hides its picture too — it would give the scene away (#67).
   const pictured = !!image && !masked
-  const titleContent = masked ? (
+  const titleContent = band && !masked ? (
+    title
+  ) : masked ? (
     <span className="card-masked" aria-label="Hidden — click to reveal">
       • • •
     </span>
@@ -334,16 +448,22 @@ const BoardCard = memo(function BoardCard({
           📝{' '}
         </span>
       )}
+      {/* A date that can't be read (Zyx Plot #59): the card still shows, with a warning. */}
+      {dateProblem && (
+        <span className="card-date-problem" title={dateProblem}>
+          ⚠️{' '}
+        </span>
+      )}
       {/* With the title off (#218), the picture carries the card and only the
           markers stay, over its corner. */}
       {!(pictured && imageTitle === 'none') && title}
       {hasLinks && <span className="link-icon"> 🔗</span>}
     </>
   )
-  const showBadges = pictured && imageTitle === 'none' && (!!statusIcon || !!placeIcon || hasBody || hasLinks)
+  const showBadges = pictured && imageTitle === 'none' && (!!statusIcon || !!placeIcon || hasBody || hasLinks || !!dateProblem)
   return (
     <div
-      className={`board-card${pictured ? ' image-card' : ''}${progress !== undefined ? ' has-progress' : ''}${isExp ? ' expanded' : ''}${masked ? ' masked' : ''}${readOnly ? ' read-only' : ''}${fixed ? ' manuscript-card' : ''}`}
+      className={`board-card${pictured ? ' image-card' : ''}${progress !== undefined ? ' has-progress' : ''}${isExp ? ' expanded' : ''}${masked ? ' masked' : ''}${readOnly ? ' read-only' : ''}${fixed ? ' manuscript-card' : ''}${band ? ' band-card' : ''}`}
       draggable={movable}
       onDragStart={
         !movable
@@ -373,7 +493,18 @@ const BoardCard = memo(function BoardCard({
         ...(lineDepth > 1
           ? {
               alignSelf: 'start',
-              marginTop: `${STACK_GAP + pc.stackIndex * (slotH + STACK_GAP)}px`
+              marginTop: `${stackGap + pc.stackIndex * (slotH + stackGap)}px`
+            }
+          : {}),
+        // A bar is filled and bordered in one colour, so it reads as a bar (#71).
+        ...(band
+          ? {
+              ['--card-border' as string]: band.fill,
+              ['--card-bg' as string]: band.fill,
+              ['--card-bg-expanded' as string]: band.fill,
+              color: band.text,
+              ...(band.insetLeft > 0 ? { marginLeft: `${band.insetLeft}px` } : {}),
+              ...(band.insetRight > 0 ? { marginRight: `${band.insetRight}px` } : {})
             }
           : {})
       }}
@@ -395,11 +526,14 @@ const BoardCard = memo(function BoardCard({
         <div className={`card-image-body title-${imageTitle}`}>
           <img className="card-image" src={image} alt="" loading="lazy" draggable={false} />
           {imageTitle !== 'none' && <div className="card-title">{titleContent}</div>}
+          {imageTitle !== 'none' && dateLine && <div className="card-date">{dateLine}</div>}
           {showBadges && <div className="card-image-badges">{titleContent}</div>}
         </div>
       ) : (
         <div className="card-content">
           <div className="card-title">{titleContent}</div>
+          {/* Under the title (Zyx Plot #59): the card's dates in the chosen calendars. */}
+          {dateLine && <div className="card-date">{dateLine}</div>}
         </div>
       )}
       {/* Says "rest the mouse here" (#116) — in the corner, so it sits in one
@@ -451,6 +585,10 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   const notes = data.notes
   const colGroups = data.colGroups ?? NO_GROUPS
   const places = snapshot?.places ?? NO_PLACES
+  // Dates (StoryLine#257, Zyx Plot #59): the project's calendars, and the ones the date line shows.
+  const calendars = snapshot?.calendars ?? NO_CALENDARS
+  const dateSetting = config?.settings.cardDateCalendars
+  const shownCalendars = useMemo(() => shownDateCalendars(dateSetting, calendars), [dateSetting, calendars])
 
   const [menu, setMenu] = useState<ContextMenu | null>(null)
   // The card menu's image chooser (#235): which note, and its current image.
@@ -569,15 +707,54 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
 
   // The project's Manuscript-row depth (#204); null when the project has none.
   const msLevel = snapshot ? manuscriptLevel(snapshot.project) : null
+  // The Dates row (Zyx Plot #73): atop the timeline band, when a column or group has dates.
+  const datesRow = useMemo(() => anyColumnDated(timeline, colGroups), [timeline, colGroups])
   const layout = useMemo(
-    () => buildBoardLayout(effectiveBoard, characters, timeline, notes, colGroups, msLevel),
-    [effectiveBoard, characters, timeline, notes, colGroups, msLevel]
+    () => buildBoardLayout(effectiveBoard, characters, timeline, notes, colGroups, msLevel, datesRow),
+    [effectiveBoard, characters, timeline, notes, colGroups, msLevel, datesRow]
   )
   const { cols, rows, fullCards, markers, loneCards, stackDepth, imageLines, manuscript } = layout
   // A line's stack-level height and its compact row height: taller on a line
   // that holds an image card (#218).
-  const slotHOf = (lineIndex: number): number => (imageLines.has(lineIndex) ? imageCardH : cardH)
-  const rowHOf = (lineIndex: number): number => (imageLines.has(lineIndex) ? imageCardH + 16 : rowH)
+  // A thin line of the timeline band (Zyx Plot #71): a calendar row, a folded
+  // group of them, or the Dates row. It never grows to fit an expanded card.
+  const isBandAt = (lineIndex: number): boolean => {
+    const line = rows.lines[lineIndex]
+    return !!line && isBandLine(line)
+  }
+  const slotHOf = (lineIndex: number): number =>
+    isBandAt(lineIndex) ? BAND_CARD_H * zoom : imageLines.has(lineIndex) ? imageCardH : cardH
+  const rowHOf = (lineIndex: number): number =>
+    isBandAt(lineIndex) ? BAND_ROW_H * zoom : imageLines.has(lineIndex) ? imageCardH + 16 : rowH
+  const gapOf = (lineIndex: number): number => (isBandAt(lineIndex) ? BAND_GAP : STACK_GAP)
+  /** A bar's one colour (Zyx Plot #71): the card's own, else its row's; and text that reads on it. */
+  const bandColors = (cardColor: string | undefined, rowColour: string): { fill: string; text: string } =>
+    solidColors(cardColor, rowColour, theme)
+  // Zyx Plot #75: lines from the end of each earlier bar to the start of the one that depends on it.
+  const depLines = useMemo(
+    () => dependsLines(fullCards, (pc) => isBandAt(pc.lineIndex), notes),
+    // isBandAt reads rows.lines.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fullCards, rows.lines, notes]
+  )
+  /** The hover tip's lines about what a card depends on (#75); '' when nothing. */
+  const dependsTip = (cardId: string, note: Note): string =>
+    resolveDependsOn(note, notes)
+      .map((d) => {
+        const late = depLines.some((l) => l.to.card.id === cardId && l.from.note?.id === d.noteId && l.late)
+        if (late) return `⚠️ Depends on “${d.name}”, but starts before it ends.`
+        return d.noteId ? `Depends on “${d.name}”.` : `Depends on ${d.text} (not on this board).`
+      })
+      .join('\n')
+  /** A column's or group's dates, every calendar on a line, for its tip (#73); '' when it has none. */
+  const spanTip = (cs: ColumnSpan | undefined): string =>
+    cs
+      ? [cs.derived ? "From its columns' dates:" : '', ...spanLines(cs.span, calendars).map((l) => `${l.name}: ${l.text}`)]
+          .filter(Boolean)
+          .join('\n')
+      : ''
+  // Zyx Plot #73: each dated column's and group's span, for the Dates row.
+  const colSpans = useMemo(() => columnSpans(timeline, colGroups, calendars), [timeline, colGroups, calendars])
   const fullOrder = useMemo(() => orderedColumnIds(timeline, colGroups), [timeline, colGroups])
 
   // unit id per slot (null for collapsed-group slots), for resize hit-testing.
@@ -638,9 +815,11 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   // Rows containing an expanded card grow to fit; everything else stays compact.
   const expandedLines = useMemo(() => {
     const s = new Set<number>()
-    for (const pc of fullCards) if (isExpanded(pc.card.id)) s.add(pc.lineIndex)
+    for (const pc of fullCards) if (isExpanded(pc.card.id) && !isBandAt(pc.lineIndex)) s.add(pc.lineIndex)
     return s
-  }, [fullCards, isExpanded])
+    // isBandAt reads rows.lines.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullCards, isExpanded, rows.lines])
 
   // ── Row virtualization (#157) ──────────────────────────────────────────────
   // Character ids whose row is auto-height right now (an expanded card or an
@@ -650,7 +829,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     const s = new Set<string>()
     for (const line of rows.lines) {
       const id = lineRowId(line)
-      if (id && (expandedLines.has(line.index) || isRowExpanded(id))) s.add(id)
+      if (id && !isBandLine(line) && (expandedLines.has(line.index) || isRowExpanded(id))) s.add(id)
     }
     return s
   }, [rows.lines, expandedLines, isRowExpanded])
@@ -675,7 +854,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
       else if (id && expandedRowIds.has(id)) h = rowHeights.current.get(id) ?? rowHOf(line.index)
       else {
         const depth = id ? (stackDepth.get(line.index) ?? 1) : 1
-        h = depth > 1 ? depth * slotHOf(line.index) + (depth + 1) * STACK_GAP : rowHOf(line.index)
+        h = depth > 1 ? depth * slotHOf(line.index) + (depth + 1) * gapOf(line.index) : rowHOf(line.index)
       }
       tops[i + 1] = tops[i] + h
     }
@@ -757,11 +936,11 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
       if (line.kind === 'groupHeader') return `${GROUPHEAD_LINE_H * zoom}px`
       const id = lineRowId(line)
       // A row grows to fit either an expanded card or an expanded header name.
-      if (id && (expandedLines.has(line.index) || isRowExpanded(id)))
+      if (id && !isBandLine(line) && (expandedLines.has(line.index) || isRowExpanded(id)))
         return `minmax(${rowHOf(line.index)}px, auto)`
       // A row holding overlapping cards grows to fit the whole stack (#66).
       const depth = id ? (stackDepth.get(line.index) ?? 1) : 1
-      if (depth > 1) return `${depth * slotHOf(line.index) + (depth + 1) * STACK_GAP}px`
+      if (depth > 1) return `${depth * slotHOf(line.index) + (depth + 1) * gapOf(line.index)}px`
       return `${rowHOf(line.index)}px`
     })
     .join(' ')
@@ -1047,9 +1226,29 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     // Where it happens (StoryLine#256): an icon before the title, its name in the
     // hover tip. Manuscript cards are about the text, so they have no place.
     const place = masked || isManuscriptCard(pc.card) ? null : placeOf(note, places)
+    // Dates (Zyx Plot #59): a line under the title in the chosen calendars, every
+    // calendar in the hover tip, and ⚠ when a date can't be read. A bar in the
+    // timeline band (#71) has no room for a date line: its dates are in the tip.
+    const band = isBandAt(pc.lineIndex)
+    const span = masked || !note ? null : cardSpan(note, calendars)
+    const dateLine = span && !band ? cardDateLine(span, calendars, shownCalendars) : ''
+    const problems = masked || !note ? [] : storedDateProblems(note, calendars).map((p) => p.message)
+    const dateTip = span ? spanLines(span, calendars).map((l) => `${l.name}: ${l.text}`).join('\n') : ''
+    const title = note?.title ?? '(missing note)'
+    // Zyx Plot #75: what the card depends on; ⚠ where its bar starts before the other ends.
+    const depsTip = masked || !note ? '' : dependsTip(pc.card.id, note)
     const hoverText = masked
       ? undefined
-      : [note?.hover, place ? `${place.icon} ${place.name}` : ''].filter(Boolean).join('\n\n') || undefined
+      : [
+          band ? title : '',
+          note?.hover,
+          place ? `${place.icon} ${place.name}` : '',
+          dateTip,
+          band ? problems.map((p) => `⚠️ ${p}`).join('\n') : '',
+          depsTip
+        ]
+          .filter(Boolean)
+          .join('\n\n') || undefined
     const image = note?.image ? resolveAsset(board.id, note.image) : undefined
     const colors = cardColors(note?.color, theme)
     return (
@@ -1058,28 +1257,40 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
         key={readOnly ? `lone-${pc.card.id}-${pc.startSlot}` : pc.card.id}
         pc={pc}
         gridRow={gridRow}
-        cardH={image ? imageCardH : cardH}
+        cardH={band ? slotHOf(pc.lineIndex) : image ? imageCardH : cardH}
         slotH={slotHOf(pc.lineIndex)}
         lineDepth={lineDepth}
-        image={image}
+        image={band ? undefined : image}
         imageTitle={imageTitle}
         masked={masked}
-        isExp={!readOnly && isExpanded(pc.card.id)}
+        isExp={!readOnly && !band && isExpanded(pc.card.id)}
         // Board cards show the title only; expand reveals a long title in full.
-        expandable={(note?.title?.length ?? 0) > 36}
+        expandable={!band && (note?.title?.length ?? 0) > 36}
         hoverText={hoverText}
-        hasHoverNote={!masked && !!note?.hover}
+        hasHoverNote={!masked && !band && !!note?.hover}
         statusIcon={status?.icon}
         placeIcon={place?.icon}
         statusLabel={status?.label}
         // Hidden with the title in revision mode, like the status icon.
-        progress={masked ? undefined : note?.progress}
-        cardBg={colors?.background}
-        cardText={colors?.text ?? undefined}
+        progress={masked || band ? undefined : note?.progress}
+        cardBg={band ? undefined : colors?.background}
+        cardText={band ? undefined : (colors?.text ?? undefined)}
         noteId={note?.id}
-        title={note?.title ?? '(missing note)'}
+        title={title}
         hasBody={!!note?.hasBody}
         hasLinks={!!note?.related && note.related.length > 0}
+        dateLine={dateLine}
+        stackGap={gapOf(pc.lineIndex)}
+        band={
+          band
+            ? {
+                ...bandColors(note?.color, pc.colour),
+                insetLeft: pc.startFrac > 0 ? pc.startFrac * colW : 0,
+                insetRight: pc.endFrac < 1 ? (1 - pc.endFrac) * colW : 0
+              }
+            : undefined
+        }
+        dateProblem={band || problems.length === 0 ? '' : `${problems.join('\n')}\nFix it in Zyx Plot, with Date… in the card menu.`}
         readOnly={readOnly}
         fixed={isManuscriptCard(pc.card)}
         onOpenNote={openNote}
@@ -1115,6 +1326,19 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
         >
           {/* corner */}
           <div className="grid-corner" style={{ gridColumn: 1, gridRow: `1 / ${headerRows + 1}` }} />
+
+          {/* Zyx Plot #75: depends-on lines between the bars of the timeline band. */}
+          {depLines.length > 0 && (
+            <DependsLines
+              lines={depLines}
+              headerW={headerW}
+              colW={colW}
+              lineTops={lineTops}
+              stackDepth={stackDepth}
+              slotHOf={slotHOf}
+              gapOf={gapOf}
+            />
+          )}
 
           {/* Grab rail for the header column's width (#80). It spans the whole
               boundary rather than sitting in the corner: the edge is as tall as
@@ -1260,7 +1484,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
               return (
                 <Fragment key={`rgr-${line.group}`}>
                   <div
-                    className="row-head collapsed draggable"
+                    className={`row-head collapsed draggable${isBandLine(line) ? ' band-head' : ''}`}
                     style={{ gridColumn: 1, gridRow }}
                     draggable
                     onDragStart={(e) => e.dataTransfer.setData(MIME_BLOCK, line.group)}
@@ -1351,13 +1575,53 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
               )
             }
 
+            // The Dates row (Zyx Plot #73): each column's dates, atop the timeline band.
+            if (line.kind === 'dates') {
+              // In the calendars the date line shows; Gregorian when it shows none.
+              const shown = shownCalendars.length > 0 ? shownCalendars : [GREGORIAN]
+              return (
+                <Fragment key="dates-line">
+                  <div
+                    className="row-head band-head dates-head"
+                    style={{ gridColumn: 1, gridRow }}
+                    title="When each column happens. Set in Zyx Plot."
+                  >
+                    <span className="dates-icon" aria-hidden="true">
+                      📅
+                    </span>
+                    <span className="row-name">
+                      <span className="row-name-text">Dates</span>
+                    </span>
+                  </div>
+                  {visibleSlots.map((slot) => {
+                    const id = slot.kind === 'col' ? slot.unit.id : slot.node.id
+                    const label = slot.kind === 'col' ? slot.unit.label : slot.node.label
+                    const cs = colSpans.get(id)
+                    return (
+                      <div
+                        key={`dates-${id}`}
+                        className={`cell dates-cell${cs?.derived ? ' derived' : ''}`}
+                        style={{ gridColumn: slot.index + 2, gridRow }}
+                        title={[label, spanTip(cs)].filter(Boolean).join('\n')}
+                      >
+                        <span className="dates-text">{cs ? cardDateLine(cs.span, calendars, shown) : ''}</span>
+                      </div>
+                    )
+                  })}
+                </Fragment>
+              )
+            }
+            if (line.kind !== 'row') return null
+
             // normal character row
             const char = line.char
-            const rowExpanded = isRowExpanded(char.id)
+            // A calendar row (Zyx Plot #71) is a thin line of the band: it never grows.
+            const band = isCalendarRow(char)
+            const rowExpanded = !band && isRowExpanded(char.id)
             return (
               <Fragment key={char.id}>
                 <div
-                  className={`row-head draggable${rowExpanded ? ' expanded' : ''}`}
+                  className={`row-head draggable${rowExpanded ? ' expanded' : ''}${band ? ' band-head' : ''}`}
                   data-rowid={char.id}
                   style={{ gridColumn: 1, gridRow }}
                   draggable
@@ -1375,7 +1639,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
                     e.preventDefault()
                     setRowMenu({ charId: char.id, name: char.name, x: e.clientX, y: e.clientY })
                   }}
-                  title="Drag to reorder · right-click for row options"
+                  title={band ? `${char.name}\nDrag to reorder · right-click for row options` : 'Drag to reorder · right-click for row options'}
                 >
                   <span
                     className="swatch"

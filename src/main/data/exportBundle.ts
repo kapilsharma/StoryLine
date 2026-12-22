@@ -221,7 +221,8 @@ export async function buildExportBundle(root: string, options: ExportOptions): P
     // The folder's name only, never its path (#244): Zyx Plot names its link file
     // after it, so the site can tell this project's links from another's.
     projectFolder: basename(root),
-    places: publishedPlaces(snapshot.places, boards)
+    places: publishedPlaces(snapshot.places, boards),
+    ...(snapshot.calendars ? { calendars: snapshot.calendars } : {})
   }
 }
 

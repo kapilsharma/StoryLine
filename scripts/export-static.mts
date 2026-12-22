@@ -21,6 +21,7 @@ import { spawn } from 'child_process'
 import type { Theme } from '@shared/config'
 import { assembleStaticSite, buildExportBundle, UnknownBoardError } from '../src/main/data/exportBundle'
 import { resolveProjectGroup } from '../src/main/data/projectGroup'
+import { parseDateCalendars } from '../src/shared/dateCalendars'
 import { readLocalSettings } from './appSettingsPath'
 
 const SHELL_DIR = resolve('out/web')
@@ -34,6 +35,8 @@ interface Args {
   skipBuild: boolean
   force: boolean
   includeManuscript: boolean
+  /** `--date-calendars`, as typed; checked against the project's calendars once it is read. */
+  dateCalendars?: string
 }
 
 const USAGE = `
@@ -54,6 +57,10 @@ Options
   --include-manuscript
                       Publish the Manuscript row and its notes. Default: left out,
                       so a published board never gives away the draft by accident.
+  --date-calendars a,b
+                      Calendars the date line under card titles shows, by name or
+                      short name: "Gregorian,CR". Default: no date line, as in
+                      Zyx Plot. The hover tip shows every calendar either way.
   --help             Show this message.
 `.trim()
 
@@ -101,6 +108,9 @@ function parseArgs(argv: string[]): Args {
         break
       case '--include-manuscript':
         args.includeManuscript = true
+        break
+      case '--date-calendars':
+        args.dateCalendars = value()
         break
       case '--help':
       case '-h':
@@ -170,6 +180,13 @@ async function main(): Promise<void> {
     includeManuscript: args.includeManuscript
   })
 
+  // StoryLine#257: what the date line shows. Never the desktop app's own choice,
+  // so the site shows what this export asks for, and nothing when it asks nothing.
+  const dates = parseDateCalendars(args.dateCalendars ?? '', bundle.calendars ?? [])
+  if (!dates.ok) throw new Error(dates.error)
+  if (dates.names.length > 0) bundle.settings.cardDateCalendars = dates.names
+  else delete bundle.settings.cardDateCalendars
+
   const noteCount = bundle.boards.reduce((n, bd) => n + bd.notes.length, 0)
   console.log(
     `  ${bundle.project.name} — ${bundle.boards.length} board(s), ` +
@@ -177,6 +194,7 @@ async function main(): Promise<void> {
   )
   console.log(`  ${bundle.characters.length} character(s), ${bundle.views.length} family tree(s)`)
   console.log(`  theme: ${args.theme}`)
+  console.log(`  dates on cards: ${dates.names.length > 0 ? dates.names.join(', ') : 'none (pass --date-calendars to show them)'}`)
   console.log(`  manuscript: ${args.includeManuscript ? 'included' : 'left out (pass --include-manuscript to publish it)'}`)
 
   if (args.skipBuild) {

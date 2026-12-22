@@ -6,6 +6,7 @@ import { useMenuCommands, useMenuState } from '../../lib/menuBridge'
 import { useStore } from '../../store'
 import { useBoardUi } from './BoardUiContext'
 import { ExportDialog } from './ExportDialog'
+import { boardHasDates } from './CalendarBoard'
 import { colGroupLevels, columnLevelItems, rowGroupNames, withAllRowGroups, withColumnsAtLevel } from './grid-utils'
 
 /**
@@ -101,8 +102,19 @@ function GroupsMenu(): JSX.Element {
 
 /** Right-side tab-bar toolbar for the Boards tab. */
 export function BoardToolbar(): JSX.Element {
-  const { allExpanded, setAll, cardIds, revising, setRevising, revealAll, filtersOpen, setFiltersOpen, filterActive } =
-    useBoardUi()
+  const {
+    allExpanded,
+    setAll,
+    cardIds,
+    revising,
+    setRevising,
+    revealAll,
+    filtersOpen,
+    setFiltersOpen,
+    filterActive,
+    calendarBoards,
+    setCalendarOn
+  } = useBoardUi()
   const { activeBoard, saveBoard, readOnly, snapshot } = useStore()
   const [exporting, setExporting] = useState(false)
   const empty = cardIds.length === 0
@@ -258,6 +270,17 @@ export function BoardToolbar(): JSX.Element {
       >
         🔍
       </button>
+      {/* The Calendar view (StoryLine#257, Zyx Plot #60): offered once a card on
+          the board has a date, so a board without dates keeps its toolbar. */}
+      {board && activeBoard && boardHasDates(activeBoard) && (
+        <button
+          className={`toolbar-btn${calendarBoards.has(board.id) ? ' active' : ''}`}
+          title={calendarBoards.has(board.id) ? 'Back to the grid' : 'Calendar view: the cards by their dates, time to scale'}
+          onClick={() => setCalendarOn(board.id, !calendarBoards.has(board.id))}
+        >
+          🗓
+        </button>
+      )}
       {/* Export this board to one Markdown/PDF file (#125). Read-only, so it
           stays available even when the board is open read-only. */}
       <button

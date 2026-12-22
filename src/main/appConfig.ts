@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
   clampCardImageHeight,
   normalizeCardImageTitle,
+  normalizeDateCalendars,
   normalizeEditorStyles
 } from '@shared/config'
 
@@ -39,6 +40,9 @@ function parseConfig(text: string): AppConfig {
   settings.editorStyles = normalizeEditorStyles(settings.editorStyles)
   settings.cardImageMaxHeight = clampCardImageHeight(settings.cardImageMaxHeight)
   settings.cardImageTitle = normalizeCardImageTitle(settings.cardImageTitle)
+  const dateCalendars = normalizeDateCalendars(settings.cardDateCalendars)
+  if (dateCalendars) settings.cardDateCalendars = dateCalendars
+  else delete settings.cardDateCalendars
   return { recents: parsed.recents ?? [], settings }
 }
 

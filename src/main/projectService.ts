@@ -15,6 +15,7 @@ import {
   listColumnGroups,
   listNoteMetas,
   listPlaces,
+  readCalendars,
   listTimeline,
   listViews,
   readBoard,
@@ -141,7 +142,12 @@ export async function loadSnapshot(root: string, stampLastOpened = false): Promi
   const ordered = project.boards.filter((id) => onDisk.includes(id))
   const extra = onDisk.filter((id) => !ordered.includes(id))
   const boardIds = [...ordered, ...extra]
-  const [characters, views, places] = await Promise.all([listCharacters(root), listViews(root, project.views ?? []), listPlaces(root)])
+  const [characters, views, places, calendars] = await Promise.all([
+    listCharacters(root),
+    listViews(root, project.views ?? []),
+    listPlaces(root),
+    readCalendars(root)
+  ])
   // Family-graph problems (dangling parents, cycles, one-sided spouses) are
   // computed here rather than in the renderer so the same list is available to a
   // static export, which never runs the loader. One pool, so one list for all boards.
@@ -159,7 +165,8 @@ export async function loadSnapshot(root: string, stampLastOpened = false): Promi
     }
   }
 
-  return { root, project, characters, views, places, boards }
+  // Only when there are some, so a project without calendars loads as before.
+  return { root, project, characters, views, places, ...(calendars.length > 0 ? { calendars } : {}), boards }
 }
 
 /** True for a "the file is simply gone" error — the file was read after a delete. */
@@ -176,6 +183,8 @@ function isMissing(err: unknown): boolean {
  */
 async function loadOp(root: string, change: ProjectChange): Promise<PatchOp | null> {
   const { kind, id, boardId, type } = change
+  // planReload sends calendars.json to a full reload; never patched.
+  if (kind === 'calendars') return null
   if (kind === 'project') {
     try {
       return { target: 'project', project: (await readProject(root)).value }

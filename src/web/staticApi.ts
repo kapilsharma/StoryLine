@@ -107,6 +107,7 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     views,
     // Bundles written before StoryLine#256 carry no places.
     places: bundle.places ?? [],
+    ...(bundle.calendars?.length ? { calendars: bundle.calendars } : {}),
     boards,
     ...(bundle.projectFolder ? { folder: bundle.projectFolder } : {})
   })
@@ -152,6 +153,7 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     deleteTimelineUnit: () => denied<SnapshotReply>(),
     saveColumnGroup: () => denied<SnapshotReply>(),
     deleteColumnGroup: () => denied<SnapshotReply>(),
+    saveColumnGroupDates: () => denied<SnapshotReply>(),
     reorderColumns: () => denied<SnapshotReply>(),
     moveColumn: () => denied<SnapshotReply>(),
     wrapColumnInGroup: () => denied<SnapshotReply>(),

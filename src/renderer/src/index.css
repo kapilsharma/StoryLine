@@ -1311,6 +1311,25 @@ textarea {
 .link-icon {
   font-size: 0.8em;
 }
+/* A card's date line (StoryLine#257, Zyx Plot #59): under the title, in the
+   calendars chosen at export. It keeps its line; the title gives way above it. */
+.card-date {
+  flex-shrink: 0;
+  font-size: calc(var(--card-font, 13px) * 0.85);
+  line-height: 1.25;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-content .card-title {
+  min-height: 0;
+}
+/* A date that can't be read (Zyx Plot #59). */
+.card-date-problem {
+  cursor: help;
+}
 /* An image card (issue #218): the picture at the configured height, the title
    beside it, under it, or left off. The padding here plus the 2px border is
    IMAGE_CARD_CHROME in grid-utils.ts — change them together. */
@@ -2869,4 +2888,325 @@ ol.footnotes li {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+
+/* ── The timeline band (StoryLine#257, Zyx Plot #71): calendar rows as thin, solid
+   Gantt bars, above the Manuscript row. A row is one short line; its cards are
+   bars, fill and border one colour (set per card), title on one line. ── */
+.row-head.band-head {
+  font-size: 0.9em;
+}
+.row-head.band-head .row-name-text {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+.board-card.band-card {
+  padding: 0 6px;
+  border-width: 1px;
+  border-radius: 4px;
+  box-shadow: none;
+  align-items: center;
+  font-size: calc(var(--card-font, 13px) * 0.9);
+}
+.board-card.band-card > .card-content {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  padding-right: 0;
+}
+.board-card.band-card > .card-content > .card-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+
+/* The Dates row (Zyx Plot #73): when each column happens, atop the band. */
+.dates-icon {
+  margin-right: 0.35rem;
+}
+.dates-cell {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.dates-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A group's span worked out from its columns, not set: shown, but quieter. */
+.dates-cell.derived .dates-text {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+/* Depends-on lines (Zyx Plot #75): from the end of a bar to the start of the
+   bar that depends on it, drawn over the board. They take no clicks. */
+.board-grid > svg.board-depends {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+.dep-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  opacity: 0.85;
+}
+.dep-head {
+  fill: var(--muted);
+}
+/* The bar starts before the one it depends on ends: plotted on later events. */
+.dep-line.late {
+  stroke: var(--danger);
+  stroke-dasharray: 4 3;
+}
+.dep-head.late {
+  fill: var(--danger);
+}
+
+/* ── Calendar view (StoryLine#257, Zyx Plot #60): the board drawn to scale in time ── */
+.cal {
+  /* A flex item of .board-main, as the grid's .board-scroll is: fill it, never push it wider. */
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.cal-controls {
+  /* Bottom left: the published site's badge sits bottom right. */
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.cal-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+.cal-empty {
+  padding: 1rem;
+}
+.cal-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+}
+/* Rulers and calendar rows stay in view while the board scrolls. */
+.cal-rulers {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.cal-pinned {
+  position: sticky;
+  z-index: 3;
+  background: var(--bg);
+  border-bottom: 2px solid var(--border);
+}
+.cal-line {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+.cal-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.cal-corner {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  z-index: 5;
+}
+.cal-ruler-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0.5rem;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cal-line.is-group .cal-head,
+.cal-line.is-group .cal-track {
+  background: var(--panel);
+}
+.cal-group {
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.cal-group:disabled {
+  cursor: default;
+}
+.cal-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.cal-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+.cal-line.is-calendar-row .cal-name {
+  font-weight: 600;
+}
+.cal-track {
+  position: relative;
+  flex: none;
+}
+.cal-tick {
+  position: absolute;
+  box-sizing: border-box;
+  padding-left: 3px;
+  border-left: 1px solid var(--border);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: visible;
+}
+/* A folded empty stretch: a hatched strip across every row. */
+.cal-fold {
+  position: absolute;
+  background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 7px);
+  opacity: 0.6;
+}
+.cal-fold-label {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-size: 0.75em;
+  color: var(--muted);
+  background: var(--panel);
+  cursor: help;
+}
+/* A person's life, behind their cards. */
+.cal-life {
+  position: absolute;
+  border-radius: 4px;
+  background: var(--border);
+  opacity: 0.5;
+}
+.cal-item {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cal-item.is-bar {
+  padding: 0 4px;
+  border: 1px solid var(--cal-colour);
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: var(--cal-bg, var(--bg));
+}
+.cal-item.is-point::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  background: var(--cal-colour);
+  border: 1px solid var(--bg);
+}
+.cal-item.is-point .cal-title {
+  margin-left: 6px;
+}
+.cal-item.is-approx {
+  border-style: dashed;
+}
+.cal-item.is-approx.is-point::before {
+  opacity: 0.6;
+}
+.cal-item:hover {
+  z-index: 2;
+  filter: brightness(0.95);
+}
+/* Cards with no date: nothing goes missing. One line until opened. */
+.cal-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  max-height: 2.4rem;
+  overflow: hidden;
+  flex: none;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+.cal-tray.is-open {
+  max-height: 25%;
+  overflow: auto;
+}
+.cal-tray-toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+}
+.cal-tray-label {
+  flex: none;
+  white-space: nowrap;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cal-chip {
+  font-size: 0.8em;
 }

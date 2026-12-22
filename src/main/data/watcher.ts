@@ -16,6 +16,7 @@ import { claimOwnWrite } from './ownWrites'
  */
 export function classify(rel: string, type: ChangeType): ProjectChange | null {
   if (rel === 'project.json') return { kind: 'project', id: 'project', type }
+  if (rel === 'calendars.json') return { kind: 'calendars', id: 'calendars', type }
 
   const parts = rel.split(sep)
   if (parts.length === 2) {

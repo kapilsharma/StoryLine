@@ -13,6 +13,7 @@ import { CharacterNotePopup } from '../CharacterNotePopup'
 import { ColumnNotePopup } from '../ColumnNotePopup'
 import { BoardGrid } from './BoardGrid'
 import { BoardFilterBar } from './BoardFilterBar'
+import { CalendarBoard, boardHasDates } from './CalendarBoard'
 import { NoteSidePanel } from './NoteSidePanel'
 import { useBoardUi } from './BoardUiContext'
 import { addBoardMember, nonMembers } from './grid-utils'
@@ -39,7 +40,7 @@ export function BoardsView(): JSX.Element {
     readOnly
   } = useStore()
   const ask = usePrompt()
-  const { panel, openPanel, closePanel, filtersOpen, clearFilters } = useBoardUi()
+  const { panel, openPanel, closePanel, filtersOpen, clearFilters, calendarBoards } = useBoardUi()
   const characters = activeBoard?.characters ?? []
   const timeline = activeBoard?.timeline ?? []
   const board = activeBoard?.board ?? null
@@ -347,7 +348,13 @@ export function BoardsView(): JSX.Element {
               a modal over it, so the plot stays readable while a note is open —
               and the board keeps scrolling under its own width. */}
           <div className="board-main" ref={mainRef}>
-            {activeBoard && <BoardGrid data={activeBoard} />}
+            {/* The Calendar view (StoryLine#257) in place of the grid, while it is on. */}
+            {activeBoard &&
+              (calendarBoards.has(activeBoard.board.id) && boardHasDates(activeBoard) ? (
+                <CalendarBoard data={activeBoard} />
+              ) : (
+                <BoardGrid data={activeBoard} />
+              ))}
 
             {panel && asPanel && (
               <>

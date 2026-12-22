@@ -56,6 +56,8 @@ export function planReload(snapshot: ProjectSnapshot, changes: ProjectChange[]):
 
   for (const change of changes) {
     if (change.kind === 'project') continue
+    // calendars.json (StoryLine#257): every date on every board may read differently.
+    if (change.kind === 'calendars') return { mode: 'full' }
     // The pool, the trees and the places are the project's: always patchable.
     if (change.kind === 'character' || change.kind === 'view' || change.kind === 'place') continue
     // A board whose folder appeared or vanished changes the board set itself.
