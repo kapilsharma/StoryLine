@@ -56,6 +56,12 @@ export interface AppSettings {
   cardImageMaxHeight: number
   /** Where an image card's title sits on the board (#218). */
   cardImageTitle: CardImageTitle
+  /**
+   * The calendars a card's date line shows (StoryLine#257, Zyx Plot #59), by
+   * name: see `shared/dateCalendars.ts`. Absent or empty = no date line, as in
+   * Zyx Plot. A static export sets it with `--date-calendars`.
+   */
+  cardDateCalendars?: string[]
   /** Popup over the board, or panel beside it, when a note is opened (#83). */
   boardNoteView: BoardNoteView
   /**
@@ -99,6 +105,13 @@ export function clampCardImageHeight(raw: unknown): number {
 }
 
 /** A hand-edited image-title position falls back to the default. */
+/** A `cardDateCalendars` value as the app uses it: a list of names, or nothing (StoryLine#257). */
+export function normalizeDateCalendars(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const names = raw.filter((n): n is string => typeof n === 'string' && n.trim() !== '')
+  return names.length > 0 ? names : undefined
+}
+
 export function normalizeCardImageTitle(raw: unknown): CardImageTitle {
   return raw === 'right' || raw === 'below' || raw === 'none' ? raw : DEFAULT_SETTINGS.cardImageTitle
 }

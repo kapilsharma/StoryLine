@@ -26,6 +26,7 @@ Then open `dist-site/index.html` in a browser to check it, and upload the
 | `--out <path>` | Output folder for the site. Required. |
 | `--boards a,b` | Board ids to publish, in that order. Default: every board. |
 | `--theme dark\|light` | Theme the published site opens in. **Default: dark.** |
+| `--date-calendars a,b` | Calendars the date line under card titles shows, by name or short name: `"Gregorian,CR"`. **Default: no date line**, as in Zyx Plot. The hover tip shows every calendar either way. An unknown name stops the export and lists the project's calendars. |
 | `--skip-build` | Reuse the existing `out/web` shell instead of rebuilding it. |
 | `--force` | Allow writing into a non-empty folder this tool didn't create. |
 
@@ -36,6 +37,17 @@ for their visit only. To publish a light board:
 ```bash
 npm run export:static -- --project ~/novel --out dist-site --theme light
 ```
+
+Show card dates in Gregorian and one of the project's own calendars (from its
+`calendars.json`, set up in Zyx Plot):
+
+```bash
+npm run export:static -- --project ~/novel --out dist-site --date-calendars "Gregorian,CR"
+```
+
+Whatever is chosen, a board with dates also gets its timeline band (calendar rows
+as thin bars, a Dates row when columns have dates, depends-on lines), and a 🗓
+button for the Calendar view, the cards drawn to scale in time.
 
 Publish a subset of boards, in a chosen order:
 

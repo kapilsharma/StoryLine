@@ -81,6 +81,12 @@ interface BoardUiValue {
   /** Whether the filter bar is shown (the toolbar's filter button). */
   filtersOpen: boolean
   setFiltersOpen: (open: boolean) => void
+  /**
+   * Boards shown as a calendar (StoryLine#257, Zyx Plot #60) instead of the grid.
+   * For this visit only: Zyx Plot keeps its own in its plugin settings.
+   */
+  calendarBoards: Set<string>
+  setCalendarOn: (boardId: string, on: boolean) => void
 
   // ── Revision mode (Issue #67) ──
   /**
@@ -114,6 +120,16 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
   const [progressFilter, setProgressFilter] = useState<Set<string>>(new Set())
   const [placeFilter, setPlaceFilter] = useState<Set<string>>(new Set())
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [calendarBoards, setCalendarBoards] = useState<Set<string>>(new Set())
+  const setCalendarOn = useCallback((boardId: string, on: boolean) => {
+    setCalendarBoards((prev) => {
+      if (prev.has(boardId) === on) return prev
+      const next = new Set(prev)
+      if (on) next.add(boardId)
+      else next.delete(boardId)
+      return next
+    })
+  }, [])
 
   const openPanel = useCallback((target: PanelTarget) => setPanel(target), [])
   const closePanel = useCallback(() => setPanel(null), [])
@@ -215,6 +231,8 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
       filterActive,
       filtersOpen,
       setFiltersOpen,
+      calendarBoards,
+      setCalendarOn,
       revising,
       setRevising,
       isRevealed,
@@ -242,6 +260,7 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
       clearFilters,
       filterActive,
       filtersOpen,
+      calendarBoards,
       revising,
       setRevising,
       isRevealed,

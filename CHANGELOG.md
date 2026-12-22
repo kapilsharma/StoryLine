@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.2.0 (unreleased)
+
+Brings StoryLine in line with Zyx Plot's calendars and dates (Zyx Plot 1.8.0–1.8.5 and 2.3.0).
+
+### Features
+
+* **#257:** Calendar dates (Zyx Plot #58–#61, #71–#75, #93, #102–#105). StoryLine reads the project's `calendars.json` and each card's `date` and `end`. The published site shows:
+  * dates on cards: a line under the title in the calendars chosen with the new export option `--date-calendars`, every calendar in the hover tip, and ⚠ for a date that can't be read;
+  * the timeline band: calendar rows as thin solid bars above the other rows, bars that start and end inside a column, a Dates row when columns have dates, and depends-on lines between bars;
+  * a read-only Calendar view (🗓), the board's cards to scale in time, with a ruler per calendar.
+
+  The date and calendar code is copied from Zyx Plot's `src/core/` into `src/shared/calendar/` and `src/renderer/src/lib/calendar/`; the two copies must be kept the same until Zyx Plot uses the shared one.
+
+### Changes
+
+* A card date written without quotes (`end: 1876`) is saved quoted (`end: '1876'`), as Zyx Plot saves it.
+
 ## 3.1.0 (unreleased)
 
 Brings StoryLine in line with Zyx Plot 2.5.0: places.

@@ -30,6 +30,7 @@ export function makeApi(overrides: Partial<AppApi> = {}): AppApi {
     deleteCharacter: vi.fn(),
     savePlace: vi.fn(),
     deletePlace: vi.fn(),
+    saveColumnGroupDates: vi.fn(),
     mergeCharacters: vi.fn(),
     renameCharacter: vi.fn(),
     setChildren: vi.fn(),

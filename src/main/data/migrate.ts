@@ -116,7 +116,8 @@ async function migrateV1toV2(root: string, project: Record<string, unknown>): Pr
   const backup = join(root, '.zn-story-line-backup-v1')
   if (!(await exists(backup))) {
     await fs.mkdir(backup, { recursive: true })
-    for (const item of ['project.json', 'characters', 'timeline', 'notes', 'boards']) {
+    // calendars.json too (Zyx Plot #58, StoryLine#257); copyAny is only called when it exists.
+    for (const item of ['project.json', 'calendars.json', 'characters', 'timeline', 'notes', 'boards']) {
       const src = join(root, item)
       if (await exists(src)) await fs.cp(src, join(backup, item), { recursive: true })
     }
@@ -223,7 +224,8 @@ async function migrateV2toV3(root: string, project: Record<string, unknown>): Pr
   const backup = join(root, '.zn-story-line-backup-v2')
   if (!(await exists(backup))) {
     await fs.mkdir(backup, { recursive: true })
-    for (const item of ['project.json', 'boards']) {
+    // calendars.json too (Zyx Plot #58).
+    for (const item of ['project.json', 'calendars.json', 'boards']) {
       const src = join(root, item)
       if (await exists(src)) await fs.cp(src, join(backup, item), { recursive: true })
     }
@@ -291,7 +293,8 @@ async function migrateV3toV4(root: string, project: Record<string, unknown>): Pr
   const backup = join(root, '.zn-story-line-backup-v3')
   if (!(await exists(backup))) {
     await fs.mkdir(backup, { recursive: true })
-    for (const item of ['project.json', 'boards']) {
+    // calendars.json too (Zyx Plot #58).
+    for (const item of ['project.json', 'calendars.json', 'boards']) {
       const src = join(root, item)
       if (await exists(src)) await fs.cp(src, join(backup, item), { recursive: true })
     }

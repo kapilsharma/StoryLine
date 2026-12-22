@@ -10,6 +10,7 @@
 import type { AppSettings } from './config'
 import type { BoardData, EntityBodyKind } from './ipc'
 import type { Character, Place, Problem, Project, View } from './types'
+import type { Calendar } from './calendar/calendars'
 
 /** Global that the generated `snapshot.js` assigns the bundle to. */
 export const SNAPSHOT_GLOBAL = '__ZN_SNAPSHOT__'
@@ -82,4 +83,10 @@ export interface ExportBundle {
    * an older bundle has none, and its cards show no place.
    */
   places?: Place[]
+  /**
+   * The project's fictional calendars (StoryLine#257, Zyx Plot #58), so the
+   * site shows dates in them as Zyx Plot does. Absent when there are none, and
+   * in older bundles: dates are then Gregorian only.
+   */
+  calendars?: Calendar[]
 }

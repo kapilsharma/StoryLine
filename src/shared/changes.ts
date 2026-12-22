@@ -1,6 +1,16 @@
 /** Filesystem change descriptors, shared between the watcher and the renderer. */
 
-export type EntityKind = 'project' | 'character' | 'timeline' | 'colgroup' | 'note' | 'board' | 'view' | 'place'
+export type EntityKind =
+  | 'project'
+  | 'character'
+  | 'timeline'
+  | 'colgroup'
+  | 'note'
+  | 'board'
+  | 'view'
+  | 'place'
+  /** `calendars.json` (Zyx Plot #58, StoryLine#257): always a full reload, it changes rarely. */
+  | 'calendars'
 export type ChangeType = 'add' | 'change' | 'unlink'
 
 export interface ProjectChange {

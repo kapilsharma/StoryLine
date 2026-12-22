@@ -24,6 +24,7 @@ import type {
   ViewMode
 } from './types'
 import type { AppConfig, AppSettings } from './config'
+import type { Calendar } from './calendar/calendars'
 import type { ProjectMeta } from './project'
 import type { ProjectChange } from './changes'
 import type { MenuCommand, MenuState } from './menu'
@@ -91,6 +92,12 @@ export interface ProjectSnapshot {
   views: View[]
   /** The project's places (Zyx Plot #115), in id order. */
   places: Place[]
+  /**
+   * The project's fictional calendars, from `calendars.json` (Zyx Plot #58,
+   * StoryLine#257). Absent when there are none, or the file can't be read:
+   * then dates are shown in Gregorian only, as in Zyx Plot.
+   */
+  calendars?: Calendar[]
   boards: BoardData[]
   /**
    * The project folder's name, where `root` doesn't give it: a published site,
@@ -213,6 +220,8 @@ export interface AppApi {
    * group can change freely because its id — and so its note — never does.
    */
   saveColumnGroup(root: string, boardId: string, group: ColumnGroup): Promise<SnapshotReply>
+  /** Zyx Plot #73: set or clear a group's `date` / `end` (Gregorian), leaving the rest of its file as it is. */
+  saveColumnGroupDates(root: string, boardId: string, id: string, dates: { date?: string; end?: string }): Promise<SnapshotReply>
   /**
    * Delete a group **and everything under it** — child groups, their columns and
    * those columns' cards. The renderer asks first (listing what will go); this

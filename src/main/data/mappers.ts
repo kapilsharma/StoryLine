@@ -35,6 +35,8 @@ const CHARACTER_KNOWN_KEYS = [
   'tags',
   'group',
   'rowKind',
+  // Zyx Plot #60
+  'calendarRow',
   // family
   'family',
   'gender',
@@ -70,7 +72,10 @@ const NOTE_KNOWN_KEYS = [
   'tags',
   'boards',
   'related',
-  'created'
+  'created',
+  // Zyx Plot #59, last: StoryLine keeps them as unknown keys, written after its own, so the order matches.
+  'date',
+  'end'
 ]
 
 function asString(v: unknown, fallback = ''): string {
@@ -149,6 +154,8 @@ export function frontmatterToCharacter(data: Record<string, unknown>, id: string
   // Only `plot` is meaningful; anything else (including the default `character`)
   // is left absent so a people file round-trips byte-identical.
   if (data.rowKind === 'plot') char.rowKind = 'plot'
+  // Zyx Plot #60: only a plot row can be a calendar row.
+  if (char.rowKind === 'plot' && data.calendarRow === true) char.calendarRow = true
   const tags = asStringArray(data.tags)
   if (tags) char.tags = tags
 
@@ -195,6 +202,7 @@ export function characterToFrontmatter(c: Character): Record<string, unknown> {
     ...(c.species !== undefined ? { species: c.species } : {}),
     ...(c.group !== undefined ? { group: c.group } : {}),
     ...(c.rowKind === 'plot' ? { rowKind: 'plot' } : {}),
+    ...(c.rowKind === 'plot' && c.calendarRow ? { calendarRow: true } : {}),
     ...(c.tags?.length ? { tags: c.tags } : {}),
     ...(c.family ? { family: c.family } : {}),
     ...(c.gender ? { gender: c.gender } : {}),
@@ -347,11 +355,24 @@ export function frontmatterToNote(data: Record<string, unknown>, id: string, bod
   // a number: keep its digits, so a hex colour typed without `#` still works.
   if ((typeof data.color === 'string' && data.color.trim()) || typeof data.color === 'number') note.color = String(data.color).trim()
   // Zyx Plot #115: not in NOTE_KNOWN_KEYS, so a value that isn't a list of ids is kept in `extra`.
+  // Zyx Plot #59 (StoryLine#257). An unquoted `date: 1875` reads as a number, `date: 1875-06-01` as a Date: keep what was meant.
+  const date = yearText(data.date)
+  if (date) note.date = date
+  const end = yearText(data.end)
+  if (end) note.end = end
   const places = placeIds(data.places)
   if (places) note.places = places
   const extra = collectCustom(data, places ? [...NOTE_KNOWN_KEYS, 'places'] : NOTE_KNOWN_KEYS)
   if (extra) note.extra = extra
   return note
+}
+
+/** A `date` / `end` value as text (Zyx Plot #59), or undefined when empty. */
+function yearText(v: unknown): string | undefined {
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v.toISOString().slice(0, 10)
+  if (typeof v === 'number') return String(v)
+  if (typeof v === 'string' && v.trim()) return v.trim()
+  return undefined
 }
 
 export function noteToFrontmatter(n: Note): Record<string, unknown> {
@@ -370,6 +391,8 @@ export function noteToFrontmatter(n: Note): Record<string, unknown> {
         ? { related: n.related.map((r) => ({ file: r.file, comment: r.comment })) }
         : {}),
       ...(n.created !== undefined ? { created: n.created } : {}),
+      ...(n.date?.trim() ? { date: n.date.trim() } : {}),
+      ...(n.end?.trim() ? { end: n.end.trim() } : {}),
       ...(n.places?.length ? { places: n.places } : {})
     },
     n.extra,

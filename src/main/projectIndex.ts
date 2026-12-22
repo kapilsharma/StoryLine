@@ -129,6 +129,7 @@ export function dropIndex(): void {
 function changePath(root: string, change: ProjectChange): string {
   const { kind, id, boardId } = change
   if (kind === 'project') return join(root, 'project.json')
+  if (kind === 'calendars') return join(root, 'calendars.json')
   // The pool and the trees are the project's (schema 5).
   if (kind === 'character') return join(root, 'characters', `${id}.md`)
   if (kind === 'view') return join(root, 'views', `${id}.json`)
@@ -141,7 +142,7 @@ function changePath(root: string, change: ProjectChange): string {
 
 /** Is this entity already in the snapshot? */
 function held(snapshot: ProjectSnapshot, change: ProjectChange): boolean {
-  if (change.kind === 'project') return true
+  if (change.kind === 'project' || change.kind === 'calendars') return true
   if (change.kind === 'character') return snapshot.characters.some((c) => c.id === change.id)
   if (change.kind === 'view') return snapshot.views.some((v) => v.id === change.id)
   if (change.kind === 'place') return snapshot.places.some((p) => p.id === change.id)

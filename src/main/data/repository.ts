@@ -16,6 +16,7 @@ import {
 import { parseFrontmatter, serializeFrontmatter } from './frontmatter'
 import { uniqueSlug } from './slug'
 import { exists, readText, writeTextGuarded } from './fsutil'
+import { CALENDARS_FILE, parseCalendarsFile, type Calendar } from '@shared/calendar/calendars'
 import { recordTouch } from './journal'
 import {
   characterToFrontmatter,
@@ -262,6 +263,20 @@ export async function readPlace(root: string, id: string): Promise<Loaded<Place>
   return { value, mtimeMs, path }
 }
 
+// ── Calendars (the project's, Zyx Plot #58) ─────────────────────────────────────
+
+/**
+ * The project's fictional calendars, from `calendars.json` beside project.json
+ * (StoryLine#257). None when there is no file, or it can't be read: dates are
+ * then Gregorian only, as Zyx Plot shows them. StoryLine never writes the file.
+ */
+export async function readCalendars(root: string): Promise<Calendar[]> {
+  const path = join(root, CALENDARS_FILE)
+  if (!(await exists(path))) return []
+  const parsed = parseCalendarsFile((await readText(path)).text)
+  return parsed.ok ? parsed.calendars : []
+}
+
 /** Every place in the project, in id order; none when there is no `places/` folder. */
 export async function listPlaces(root: string): Promise<Place[]> {
   const ids = await listStems(placesDir(root), '.md')
@@ -390,6 +405,27 @@ export async function writeColumnGroup(
   }
   await fs.mkdir(colGroupsDir(root, boardId), { recursive: true })
   return writeTextGuarded(path, serializeFrontmatter(columnGroupToFrontmatter(toWrite), body), expectedMtimeMs)
+}
+
+/**
+ * Zyx Plot #73: set or clear a group's `date` / `end`. {@link writeColumnGroup}
+ * takes a group's unknown keys from disk on purpose (the group form builds a
+ * fresh group), so dates are written here: only those two keys change, every
+ * other key and the note stay as they are.
+ */
+export async function writeColumnGroupDates(root: string, boardId: string, id: string, dates: { date?: string; end?: string }): Promise<void> {
+  const path = colGroupPath(root, boardId, id)
+  if (!(await exists(path))) throw new Error('That group no longer exists.')
+  const parsed = parseFrontmatter((await readText(path)).text)
+  const group = frontmatterToColumnGroup(parsed.data, id)
+  const extra: Record<string, unknown> = { ...(group.extra ?? {}) }
+  delete extra.date
+  delete extra.end
+  if (dates.date) extra.date = dates.date
+  if (dates.date && dates.end) extra.end = dates.end
+  const { extra: _old, ...rest } = group
+  const toWrite: ColumnGroup = Object.keys(extra).length ? { ...rest, extra } : rest
+  await writeTextGuarded(path, serializeFrontmatter(columnGroupToFrontmatter(toWrite), parsed.body))
 }
 
 export function deleteColumnGroup(root: string, boardId: string, id: string): Promise<void> {

@@ -44,6 +44,12 @@ export interface Character {
    * kept out of the family tree / graph, since it is not a person.
    */
   rowKind?: 'character' | 'plot'
+  /**
+   * Zyx Plot #60: a calendar row, a plot row whose cards are periods (eras,
+   * books, wars). Pinned at the top of the board. Only with `rowKind: plot`, so
+   * StoryLine (which keeps the key as a custom field) shows an ordinary plot row.
+   */
+  calendarRow?: boolean
 
   // ── Family fields (all optional; see src/shared/families.ts) ──
   /**
@@ -87,6 +93,11 @@ export interface Character {
 /** A plot row (Issue #119) — a planning thread rather than a person. */
 export function isPlotRow(c: Character): boolean {
   return c.rowKind === 'plot'
+}
+
+/** Zyx Plot #60: a calendar row, which is always a plot row too. */
+export function isCalendarRow(c: Character): boolean {
+  return c.rowKind === 'plot' && c.calendarRow === true
 }
 
 /**
@@ -250,6 +261,15 @@ export interface Note {
    * Plot; StoryLine only shows it.
    */
   color?: string
+  /**
+   * When the card happens (Zyx Plot #59, StoryLine#257): a Gregorian date as
+   * written in the note, `85000 BC`, `1875`, `1875-06`, `1875-06-12`, optionally
+   * `~` for approximate. Other calendars are calculated from it, never stored.
+   * `end` makes it a span. Kept as written; a value that can't be read is kept
+   * too, and shown with a warning.
+   */
+  date?: string
+  end?: string
   /**
    * Frontmatter keys StoryLine doesn't know (Issue #227): `aliases`,
    * `cssclasses`, a property added in Obsidian or another tool. Never shown in
