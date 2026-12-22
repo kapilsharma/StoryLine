@@ -2,12 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 import { promises as fsp } from 'fs'
 import { basename, join } from 'path'
-import type { Card, Character, ColumnGroup, Note, TimelineUnit, View } from '@shared/types'
+import type { Card, Character, ColumnGroup, Note, Place, TimelineUnit, View } from '@shared/types'
 import { withRowGroup } from '@shared/pool'
 import { boardNames, mergeInView, mergeOnBoard, mergeReferences, mergedCharacter, mergedNote, viewNames } from '@shared/merge'
 import { isEmptyEntityBody } from '@shared/entityBody'
 import { defaultView } from '@shared/types'
 import { isManuscriptCard } from '@shared/manuscript'
+import { cleanPlaceName, placeNameProblem } from '@shared/places'
 import type { AppSettings } from '@shared/config'
 import type { DocExportOptions, EntityBodyKind, NewCardInput, SnapshotReply } from '@shared/ipc'
 import type { ProjectChange } from '@shared/changes'
@@ -45,6 +46,7 @@ import {
   deleteCharacter,
   deleteColumnGroup,
   deleteNote,
+  deletePlaceFile,
   deleteTimelineUnit,
   deleteView,
   ensureBoardDirs,
@@ -53,6 +55,7 @@ import {
   listColumnGroups,
   noteExists,
   listNotes,
+  listPlaces,
   listTimeline,
   listViewIds,
   listViews,
@@ -68,6 +71,7 @@ import {
   writeColumnGroup,
   writeEntityBody,
   writeNote,
+  writePlace,
   writeProject,
   writeAsset,
   listAssets,
@@ -760,6 +764,34 @@ export function registerIpc(window: BrowserWindow): void {
     return snap(root)
   })
 
+  // ── Places (the project's, Zyx Plot #115) ──
+  ipcMain.handle('place:save', async (_e, root: string, place: Place) => {
+    // Read from disk: a place may have just been added outside Zyx Plot.
+    const places = await listPlaces(root)
+    const problem = placeNameProblem(places, place.name, place.id)
+    if (problem) throw new Error(problem)
+    const name = cleanPlaceName(place.name)
+    const id = place.id || uniqueSlug(name, places.map((p) => p.id))
+    await writePlace(root, { ...place, id, name })
+    return snap(root)
+  })
+
+  // The cards stay and lose the place; only the place's own note goes. That goes
+  // last, so a failure part-way never leaves cards naming a place that is gone.
+  ipcMain.handle('place:delete', async (_e, root: string, id: string) => {
+    for (const { board, notes } of (await indexSnapshot(root)).boards) {
+      for (const meta of notes) {
+        if (!meta.places?.includes(id)) continue
+        const { value: note } = await readNote(root, board.id, meta.id)
+        const { places, ...rest } = note
+        const left = (places ?? []).filter((p) => p !== id)
+        await writeNote(root, board.id, left.length > 0 ? { ...rest, places: left } : rest)
+      }
+    }
+    await deletePlaceFile(root, id)
+    return snap(root)
+  })
+
   // ── Boards ──
   ipcMain.handle('board:save', async (_e, root: string, board) => {
     await writeBoard(root, board)
@@ -1182,7 +1214,8 @@ export function registerIpc(window: BrowserWindow): void {
         cards: boardData.board.cards,
         notes,
         groupBodies,
-        unitBodies
+        unitBodies,
+        places: snapshot.places
       },
       options
     )

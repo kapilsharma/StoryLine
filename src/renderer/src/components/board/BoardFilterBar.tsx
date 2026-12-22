@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BoardData } from '@shared/ipc'
-import type { CardStatus } from '@shared/types'
+import type { CardStatus, Place } from '@shared/types'
 import { orderedLeaves } from '@shared/columns'
 import { PROGRESS_STEPS } from '@shared/cardProgress'
+import { placeIcon, sortedPlaces } from '@shared/places'
 import { useBoardUi } from './BoardUiContext'
 import { FILTER_NONE, boardMembers } from './grid-utils'
 
@@ -177,16 +178,19 @@ const PROGRESS_IDS = PROGRESS_SECTIONS.map((s) => (s.kind === 'item' ? s.item.id
 /**
  * The filter bar below the board tabs (Issue #140): a momentary lens on a
  * crowded board. Checkbox dropdowns narrow which rows (characters) and columns
- * (scenes) are drawn, and which cards by Status and % complete (#182), without
- * touching what's on disk.
+ * (scenes) are drawn, and which cards by Status and % complete (#182) and Place
+ * (StoryLine#256), without touching what's on disk.
  */
 export function BoardFilterBar({
   data,
-  statuses = []
+  statuses = [],
+  places = []
 }: {
   data: BoardData
   /** The project's card statuses (#108), in display order. */
   statuses?: CardStatus[]
+  /** The project's places (StoryLine#256); none = no Place dropdown. */
+  places?: Place[]
 }): JSX.Element {
   const {
     rowFilter,
@@ -197,6 +201,8 @@ export function BoardFilterBar({
     progressFilter,
     setStatusFilter,
     setProgressFilter,
+    placeFilter,
+    setPlaceFilter,
     clearFilters,
     filterActive
   } = useBoardUi()
@@ -244,6 +250,15 @@ export function BoardFilterBar({
     [statuses]
   )
   const statusIds = useMemo(() => [...statuses.map((st) => st.id), FILTER_NONE], [statuses])
+  // By name, then "No place" last (Zyx Plot #115). A card whose place is gone counts as none.
+  const placeSections = useMemo<Section[]>(
+    () => [
+      ...sortedPlaces(places).map((p): Section => ({ kind: 'item', item: { id: p.id, label: `${placeIcon(p)} ${p.name}` } })),
+      { kind: 'item', item: { id: FILTER_NONE, label: 'No place' } }
+    ],
+    [places]
+  )
+  const placeIds = useMemo(() => [...places.map((p) => p.id), FILTER_NONE], [places])
   const hasCards = data.board.cards.length > 0
 
   return (
@@ -283,6 +298,16 @@ export function BoardFilterBar({
           allIds={PROGRESS_IDS}
           excluded={progressFilter}
           onChange={setProgressFilter}
+        />
+      )}
+      {/* Projects without places look as they always did. */}
+      {hasCards && places.length > 0 && (
+        <MultiSelect
+          label="Place"
+          sections={placeSections}
+          allIds={placeIds}
+          excluded={placeFilter}
+          onChange={setPlaceFilter}
         />
       )}
       {charIds.length === 0 && colIds.length === 0 && !hasCards && (

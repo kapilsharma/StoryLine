@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 (unreleased)
+
+Brings StoryLine in line with Zyx Plot 2.5.0: places.
+
+### Features
+
+* **#256:** Places (Zyx Plot #115, #127). StoryLine reads and keeps the project's `places/` folder and each card's `places`. The published site shows a card's place as an icon before its title, with the name in the hover tip, and the board's filter bar has a **Place** filter. The site carries only the places that published cards happen in. The Markdown export can list each scene's places.
+
 ## [2.27.0](https://github.com/kapilsharma/StoryLine/compare/2.26.0...2.27.0) (2026-12-17)
 
 Brings StoryLine in line with Zyx Plot 1.8.5: it keeps everything Zyx Plot writes, and the published site shows it.

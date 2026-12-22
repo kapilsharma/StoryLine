@@ -73,6 +73,7 @@ function snapshotWith(boards: BoardData[]): ProjectSnapshot {
     // Schema 5: the project's pool and trees (Zyx Plot #83, #86).
     characters: boards[0]?.characters ?? [],
     views: boards[0]?.views ?? [],
+    places: [],
     boards
   }
 }

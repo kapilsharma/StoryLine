@@ -51,6 +51,7 @@ const snapshot: ProjectSnapshot = {
   },
   characters: board.characters,
   views: [],
+  places: [],
   boards: [board]
 }
 

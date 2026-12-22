@@ -167,6 +167,24 @@ export interface ColumnGroup {
   extra?: Record<string, unknown>
 }
 
+/**
+ * Zyx Plot #115: somewhere cards happen, one `<project>/places/<id>.md` file.
+ * The project's, so every board shares it. The file's text describes the place.
+ */
+export interface Place {
+  /** Filename stem. Frozen when the place is made, so a rename doesn't touch its cards. */
+  id: string
+  type: 'place'
+  /** Unique in the project (see `placeNameProblem` in `places.ts`). */
+  name: string
+  /** An emoji shown on the place's cards. Absent = 📍. */
+  icon?: string
+  /** True when the file's body holds a description. Derived on read; never written. */
+  hasNote?: boolean
+  /** Frontmatter keys Zyx Plot doesn't know, kept as read and written back (see {@link Note.extra}). */
+  extra?: Record<string, unknown>
+}
+
 /** A `related` entry on a note (Requirements §11). */
 export interface RelatedNote {
   /** Filename of the related note, e.g. "wolf-ch4.md". */
@@ -194,6 +212,12 @@ export interface Note {
   related?: RelatedNote[]
   /** ISO date (YYYY-MM-DD). */
   created?: string
+  /**
+   * Where the card happens (Zyx Plot #115): {@link Place} ids. A list so that
+   * several can come later; for now one is set, and the first one counts. A
+   * value that isn't a list of ids stays in `extra`, written back untouched.
+   */
+  places?: string[]
   /**
    * Id of the note's {@link CardStatus} (Issue #108) — where the scene stands.
    * Absent = no status. An id the project no longer defines is kept as written

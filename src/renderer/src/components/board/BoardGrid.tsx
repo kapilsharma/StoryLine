@@ -1,5 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Board, Card, Character, ColumnGroup } from '@shared/types'
+import type { Board, Card, Character, ColumnGroup, Place } from '@shared/types'
 import {
   ROW_HEADER_W_DEFAULT,
   ROW_HEADER_W_MAX_FRACTION,
@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS } from '@shared/config'
 import type { CardImageTitle } from '@shared/config'
 import { desktopAssetResolver, staticAssetResolver } from '@shared/assets'
 import { MANUSCRIPT_ROW_ID, cellKey, isManuscriptCard, manuscriptLevel } from '@shared/manuscript'
+import { placeOf } from '@shared/places'
 import { useStore } from '../../store'
 import { usePrompt } from '../PromptModal'
 import { CardImageDialog } from '../CardImageField'
@@ -30,7 +31,8 @@ import {
   reorderRowMember,
   rowWindow,
   withFilters,
-  withCardFilters
+  withCardFilters,
+  withPlaceFilter
 } from './grid-utils'
 import type { PlacedCard, PlacedManuscriptCell, RowLine } from './grid-utils'
 
@@ -108,6 +110,8 @@ function rafThrottle<E>(fn: (e: E) => void): {
 
 /** Stable empty list, so a board without groups doesn't re-run the layout memo every render. */
 const NO_GROUPS: ColumnGroup[] = []
+const NO_PLACES: Place[] = []
+const NO_FILTER = new Set<string>()
 
 /**
  * The id a line's height is tracked under — a character's, or the Manuscript
@@ -234,7 +238,11 @@ interface BoardCardProps {
   isExp: boolean
   expandable: boolean
   hoverText?: string
+  /** The author's own hover text is set (#116): the ℹ️ marker. A place alone fills the tip but shows no ℹ️. */
+  hasHoverNote?: boolean
   statusIcon?: string
+  /** Where the card happens (StoryLine#256, Zyx Plot #115): its place's icon. */
+  placeIcon?: string
   statusLabel?: string
   /** % complete, 0–100 (#165); undefined = not tracked, no bar. */
   progress?: number
@@ -280,7 +288,9 @@ const BoardCard = memo(function BoardCard({
   isExp,
   expandable,
   hoverText,
+  hasHoverNote = false,
   statusIcon,
+  placeIcon,
   statusLabel,
   progress,
   cardBg,
@@ -315,6 +325,8 @@ const BoardCard = memo(function BoardCard({
           {statusIcon}{' '}
         </span>
       )}
+      {/* Where it happens (StoryLine#256): after the status, the name in the hover tip. */}
+      {placeIcon && <span className="card-place-icon">{placeIcon} </span>}
       {/* A card whose note has a body opens onto more than its title, so
           it says so up front (#46). */}
       {hasBody && (
@@ -328,7 +340,7 @@ const BoardCard = memo(function BoardCard({
       {hasLinks && <span className="link-icon"> 🔗</span>}
     </>
   )
-  const showBadges = pictured && imageTitle === 'none' && (!!statusIcon || hasBody || hasLinks)
+  const showBadges = pictured && imageTitle === 'none' && (!!statusIcon || !!placeIcon || hasBody || hasLinks)
   return (
     <div
       className={`board-card${pictured ? ' image-card' : ''}${progress !== undefined ? ' has-progress' : ''}${isExp ? ' expanded' : ''}${masked ? ' masked' : ''}${readOnly ? ' read-only' : ''}${fixed ? ' manuscript-card' : ''}`}
@@ -392,7 +404,7 @@ const BoardCard = memo(function BoardCard({
       )}
       {/* Says "rest the mouse here" (#116) — in the corner, so it sits in one
           place on every card and a glance down a row finds the ones with a hint. */}
-      {hoverText && (
+      {hasHoverNote && (
         <span className="card-hover-icon" aria-label="Has hover text">
           ℹ️
         </span>
@@ -438,6 +450,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   const timeline = data.timeline
   const notes = data.notes
   const colGroups = data.colGroups ?? NO_GROUPS
+  const places = snapshot?.places ?? NO_PLACES
 
   const [menu, setMenu] = useState<ContextMenu | null>(null)
   // The card menu's image chooser (#235): which note, and its current image.
@@ -457,11 +470,14 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     colFilter,
     statusFilter,
     progressFilter,
+    placeFilter,
     revising,
     isRevealed,
     toggleRevealed,
     revealMany
   } = useBoardUi()
+  // With no places the Place dropdown is gone, so a filter left from before can't hide cards.
+  const activePlaceFilter = places.length > 0 ? placeFilter : NO_FILTER
   // Both clicks that used to open a modal now open the side panel beside the
   // board (#83); `BoardsView` is what renders it. `openNote` is kept stable so
   // it can be a prop of the memoised card (#133).
@@ -534,13 +550,14 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
   // `statuses` is a fresh array every render; key the memo on the ids instead.
   const statusIdsKey = statuses.map((s) => s.id).join('\n')
   const effectiveBoard = useMemo<Board>(() => {
-    const filtered = withCardFilters(
+    const byCard = withCardFilters(
       withFilters(board, rowFilter, colFilter),
       notes,
       new Set(statusIdsKey.split('\n')),
       statusFilter,
       progressFilter
     )
+    const filtered = withPlaceFilter(byCard, notes, places, activePlaceFilter)
     if (!preview) return filtered
     return {
       ...filtered,
@@ -548,7 +565,7 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
         c.id === preview.cardId ? { ...c, colStart: preview.colStart, colEnd: preview.colEnd } : c
       )
     }
-  }, [board, preview, rowFilter, colFilter, notes, statusIdsKey, statusFilter, progressFilter])
+  }, [board, preview, rowFilter, colFilter, notes, statusIdsKey, statusFilter, progressFilter, places, activePlaceFilter])
 
   // The project's Manuscript-row depth (#204); null when the project has none.
   const msLevel = snapshot ? manuscriptLevel(snapshot.project) : null
@@ -1027,6 +1044,12 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
     // away just as opening it would (#67).
     const masked = revising && !isRevealed(pc.card.id)
     const status = findCardStatus(statuses, note?.status)
+    // Where it happens (StoryLine#256): an icon before the title, its name in the
+    // hover tip. Manuscript cards are about the text, so they have no place.
+    const place = masked || isManuscriptCard(pc.card) ? null : placeOf(note, places)
+    const hoverText = masked
+      ? undefined
+      : [note?.hover, place ? `${place.icon} ${place.name}` : ''].filter(Boolean).join('\n\n') || undefined
     const image = note?.image ? resolveAsset(board.id, note.image) : undefined
     const colors = cardColors(note?.color, theme)
     return (
@@ -1044,8 +1067,10 @@ export function BoardGrid({ data }: { data: BoardData }): JSX.Element {
         isExp={!readOnly && isExpanded(pc.card.id)}
         // Board cards show the title only; expand reveals a long title in full.
         expandable={(note?.title?.length ?? 0) > 36}
-        hoverText={masked ? undefined : note?.hover}
+        hoverText={hoverText}
+        hasHoverNote={!masked && !!note?.hover}
         statusIcon={status?.icon}
+        placeIcon={place?.icon}
         statusLabel={status?.label}
         // Hidden with the title in revision mode, like the status icon.
         progress={masked ? undefined : note?.progress}

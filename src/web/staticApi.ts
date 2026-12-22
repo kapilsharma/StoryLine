@@ -105,6 +105,8 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     project: bundle.project,
     characters: pool,
     views,
+    // Bundles written before StoryLine#256 carry no places.
+    places: bundle.places ?? [],
     boards,
     ...(bundle.projectFolder ? { folder: bundle.projectFolder } : {})
   })
@@ -141,6 +143,8 @@ export function createStaticApi(bundle: ExportBundle): AppApi {
     saveCharacter: () => denied<SnapshotReply>(),
     addCharacters: () => denied<SnapshotReply>(),
     deleteCharacter: () => denied<SnapshotReply>(),
+    savePlace: () => denied<SnapshotReply>(),
+    deletePlace: () => denied<SnapshotReply>(),
     mergeCharacters: () => denied<SnapshotReply>(),
     renameCharacter: () => denied<SnapshotReply>(),
     setChildren: () => denied<SnapshotReply>(),

@@ -28,6 +28,8 @@ export function makeApi(overrides: Partial<AppApi> = {}): AppApi {
     saveCharacter: vi.fn(),
     addCharacters: vi.fn(),
     deleteCharacter: vi.fn(),
+    savePlace: vi.fn(),
+    deletePlace: vi.fn(),
     mergeCharacters: vi.fn(),
     renameCharacter: vi.fn(),
     setChildren: vi.fn(),
@@ -160,6 +162,7 @@ export function makeSnapshot(
     // Schema 5 (Zyx Plot #83, #86): the project's pool (no per-board group) and trees.
     characters: (boards[0]?.characters ?? []).map(withoutGroup),
     views: boards[0]?.views ?? [],
+    places: [],
     boards
   }
 }

@@ -9,7 +9,7 @@
  */
 import type { AppSettings } from './config'
 import type { BoardData, EntityBodyKind } from './ipc'
-import type { Character, Problem, Project, View } from './types'
+import type { Character, Place, Problem, Project, View } from './types'
 
 /** Global that the generated `snapshot.js` assigns the bundle to. */
 export const SNAPSHOT_GLOBAL = '__ZN_SNAPSHOT__'
@@ -75,4 +75,11 @@ export interface ExportBundle {
    * tell another project's links from this one's.
    */
   projectFolder?: string
+  /**
+   * The places the published cards happen in (StoryLine#256, Zyx Plot #115),
+   * in id order: only those a published card names, never the rest of the
+   * project's. Optional, so added without bumping {@link EXPORT_FORMAT_VERSION}:
+   * an older bundle has none, and its cards show no place.
+   */
+  places?: Place[]
 }

@@ -68,6 +68,12 @@ interface BoardUiValue {
   progressFilter: Set<string>
   setStatusFilter: (next: Set<string>) => void
   setProgressFilter: (next: Set<string>) => void
+  /**
+   * The Place entries filtered out (StoryLine#256, Zyx Plot #115): place ids,
+   * or `FILTER_NONE` for cards with no place.
+   */
+  placeFilter: Set<string>
+  setPlaceFilter: (next: Set<string>) => void
   /** Clear every filter at once (the filter bar's "Clear filters"). */
   clearFilters: () => void
   /** True when any filter is excluding something. */
@@ -106,6 +112,7 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
   const [colFilter, setColFilter] = useState<Set<string>>(new Set())
   const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set())
   const [progressFilter, setProgressFilter] = useState<Set<string>>(new Set())
+  const [placeFilter, setPlaceFilter] = useState<Set<string>>(new Set())
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const openPanel = useCallback((target: PanelTarget) => setPanel(target), [])
@@ -116,8 +123,10 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
     setColFilter(new Set())
     setStatusFilter(new Set())
     setProgressFilter(new Set())
+    setPlaceFilter(new Set())
   }, [])
-  const filterActive = rowFilter.size > 0 || colFilter.size > 0 || statusFilter.size > 0 || progressFilter.size > 0
+  const filterActive =
+    rowFilter.size > 0 || colFilter.size > 0 || statusFilter.size > 0 || progressFilter.size > 0 || placeFilter.size > 0
 
   const isExpanded = useCallback((id: string) => expanded.has(id), [expanded])
 
@@ -200,6 +209,8 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
       progressFilter,
       setStatusFilter,
       setProgressFilter,
+      placeFilter,
+      setPlaceFilter,
       clearFilters,
       filterActive,
       filtersOpen,
@@ -227,6 +238,7 @@ export function BoardUiProvider({ children }: { children: ReactNode }): JSX.Elem
       colFilter,
       statusFilter,
       progressFilter,
+      placeFilter,
       clearFilters,
       filterActive,
       filtersOpen,

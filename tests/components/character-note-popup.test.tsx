@@ -30,6 +30,7 @@ const snapshot: ProjectSnapshot = {
     { id: 'bran', type: 'character', name: 'Bran', colour: '#e24b4a' }
   ],
   views: [],
+  places: [],
   boards: [
     {
       board: {

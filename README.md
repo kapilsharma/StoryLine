@@ -88,13 +88,14 @@ release, and [`docs/llmwiki/`](./docs/llmwiki) for AI agents.
   ```
   project/
     project.json                     # project metadata + schema version
+    characters/<id>.md               # one Markdown file per character, shared by every board
+    places/<id>.md                   # one per place a card can happen in, shared by every board
+    views/<id>.json                  # one saved family tree per file
     boards/<boardId>/
-      board.json                     # card placement, order, presets, zoom
-      characters/<id>.md             # one Markdown file per character
+      board.json                     # card placement, order, presets, zoom, which characters are rows
       timeline/<id>.md               # one Markdown file per timeline unit (a column)
       colgroups/<id>.md              # one per column group — a Part, a Novel… (its body is its note)
       notes/<id>.md                  # note bodies (Markdown + frontmatter)
-      views/<id>.json                # one saved family tree per file
   ```
 
 - Frontmatter is round-tripped with `gray-matter`; the on-disk schema is versioned and migrates automatically (with a backup) when you open an older project.
